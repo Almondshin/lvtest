@@ -55,7 +55,7 @@ claude --plugin-dir ~/dev/lvtest
   "mcpServers": {
     "lvtest": {
       "command": "uvx",
-      "args": ["--from", "lvtest", "lvtest-mcp"]
+      "args": ["--from", "git+https://github.com/Almondshin/lvtest", "lvtest-mcp"]
     }
   }
 }
@@ -64,10 +64,10 @@ claude --plugin-dir ~/dev/lvtest
 Claude Code에서는:
 
 ```bash
-claude mcp add lvtest -- uvx --from lvtest lvtest-mcp
+claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvtest-mcp
 ```
 
-PyPI 대신 이 저장소에서 바로 실행하려면 `"args": ["--from", "git+https://github.com/Almondshin/lvtest", "lvtest-mcp"]`를 쓰세요.
+uvx가 이 저장소에서 서버를 바로 받아 실행하므로 따로 설치할 것이 없습니다.
 
 그다음 평소 말로 요청하면 됩니다. 예: "~/Documents/resume.pdf로 레벨테스트 해 줘", "이력서 없이 백엔드 레벨테스트". 클라이언트가 프롬프트 목록을 보여 주면 `lvtest` 프롬프트를 골라도 됩니다. 서버는 도구 14개(`lvtest_start`, `lvtest_next`, `lvtest_grade`, `lvtest_finish`, `lvtest_audit` 등)를 제공하고, 모델은 `lvtest_guide`가 돌려주는 절차를 따릅니다.
 

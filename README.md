@@ -57,7 +57,7 @@ The same engine is available as a local MCP server (stdio), for Claude Desktop, 
   "mcpServers": {
     "lvtest": {
       "command": "uvx",
-      "args": ["--from", "lvtest", "lvtest-mcp"]
+      "args": ["--from", "git+https://github.com/Almondshin/lvtest", "lvtest-mcp"]
     }
   }
 }
@@ -66,10 +66,10 @@ The same engine is available as a local MCP server (stdio), for Claude Desktop, 
 In Claude Code:
 
 ```bash
-claude mcp add lvtest -- uvx --from lvtest lvtest-mcp
+claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvtest-mcp
 ```
 
-To run it straight from this repository instead of PyPI, use `"args": ["--from", "git+https://github.com/Almondshin/lvtest", "lvtest-mcp"]`.
+uvx fetches and runs the server straight from this repository; there is nothing else to install.
 
 Then ask for it in plain words — "run a level test on ~/Documents/resume.pdf", "level test, backend, in English, no resume" — or pick the `lvtest` prompt if your client lists prompts. The server exposes 14 tools (`lvtest_start`, `lvtest_next`, `lvtest_grade`, `lvtest_finish`, `lvtest_audit`, …) and the model follows the procedure returned by `lvtest_guide`.
 
