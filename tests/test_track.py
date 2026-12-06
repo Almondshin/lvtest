@@ -31,14 +31,14 @@ def test_resolve_track_accepts_aliases(given, expected):
 
 def test_resolve_track_rejects_unknown_and_lists_available():
     with pytest.raises(LvtestError) as ei:
-        resolve_track("frontend")
+        resolve_track("mobile")
     assert ei.value.code == "unknown_track"
-    assert ei.value.extra["track"] == "frontend"
-    assert ei.value.extra["available"] == ["backend", "devops"]
+    assert ei.value.extra["track"] == "mobile"
+    assert ei.value.extra["available"] == ["backend", "data", "devops", "frontend"]
 
 
 def test_available_tracks():
-    assert available_tracks() == ["backend", "devops"]
+    assert available_tracks() == ["backend", "data", "devops", "frontend"]
 
 
 # ---------- 데브옵스 루브릭 ----------
@@ -97,7 +97,7 @@ def test_start_with_devops_track_returns_devops_axes(resume):
 
 def test_start_rejects_unknown_track(resume):
     with pytest.raises(LvtestError) as ei:
-        engine.start(str(resume), track="frontend", now=NOW, session_id="t3")
+        engine.start(str(resume), track="mobile", now=NOW, session_id="t3")
     assert ei.value.code == "unknown_track"
 
 
@@ -162,13 +162,15 @@ def test_avoid_questions_do_not_leak_across_tracks(resume):
 
 def test_engine_tracks_lists_each_track_with_its_axes():
     out = engine.tracks()
-    assert [t["track"] for t in out["tracks"]] == ["backend", "devops"]
-    backend, devops = out["tracks"]
+    assert [t["track"] for t in out["tracks"]] == ["backend", "data", "devops", "frontend"]
+    backend, data, devops, frontend = out["tracks"]
     assert backend["label"] == "백엔드"
     assert backend["aliases"] == ["backend", "be", "server"]
     assert [a["key"] for a in devops["axes"]] == DEVOPS_AXIS_KEYS
     assert devops["aliases"] == ["devops", "infra", "ops", "sre"]
     assert devops["rubric_version"] == "1"
+    assert data["aliases"] == ["data", "data-engineering", "dataeng", "de"]
+    assert frontend["aliases"] == ["fe", "front", "frontend", "web"]
 
 
 def test_tracks_command_emits_json():
@@ -180,4 +182,38 @@ def test_tracks_command_emits_json():
 
     result = CliRunner().invoke(app, ["tracks"])
     assert result.exit_code == 0
-    assert [t["track"] for t in json.loads(result.stdout)["tracks"]] == ["backend", "devops"]
+    assert [t["track"] for t in json.loads(result.stdout)["tracks"]] == ["backend", "data", "devops", "frontend"]
+
+
+# ---------- 프런트엔드 · 데이터 트랙 ----------
+
+@pytest.mark.parametrize(
+    "alias,track,label,keys",
+    [
+        ("fe", "frontend", "프런트엔드", "FRONTEND_AXIS_KEYS"),
+        ("web", "frontend", "프런트엔드", "FRONTEND_AXIS_KEYS"),
+        ("de", "data", "데이터 엔지니어링", "DATA_AXIS_KEYS"),
+        ("data-engineering", "data", "데이터 엔지니어링", "DATA_AXIS_KEYS"),
+    ],
+)
+def test_new_tracks_load_through_aliases(alias, track, label, keys):
+    from lvtest import rubric as rubric_mod
+
+    r = load_rubric(alias)
+    assert r.track == track and r.label == label
+    assert r.axis_keys == getattr(rubric_mod, keys)
+    assert {s: r.stages[s].pass_level for s in (1, 2, 3, 4)} == {1: 2, 2: 3, 3: 4, 4: 5}
+
+
+@pytest.mark.parametrize("track", ["frontend", "data"])
+def test_new_track_runs_a_question_turn(resume, track):
+    r = load_rubric(track)
+    sid = f"new-{track}"
+    out = engine.start(str(resume), track=track, now=NOW, session_id=sid)
+    assert [a["key"] for a in out["axes"]] == r.axis_keys
+    engine.profile(sid, {k: {"relevance": 0.5, "hooks": ["훅"]} for k in r.axis_keys})
+    nxt = engine.next_question(sid)
+    assert nxt["axis"] in r.axis_keys and nxt["anchors"]["3"]
+    engine.ask(sid, "질문", now=NOW)
+    graded = engine.grade(sid, {"axis": nxt["axis"], "level_evidence": 3, "strength": 0.8, "quote": "답"})
+    assert graded["thread_status"] == "continue"

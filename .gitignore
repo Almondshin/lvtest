@@ -6,3 +6,6 @@ dist/
 uv.lock
 .DS_Store
 resume/
+# personal data — never publish
+reports/
+research_notes/

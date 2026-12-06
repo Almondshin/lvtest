@@ -27,6 +27,26 @@ DEVOPS_AXIS_KEYS: list[str] = [
     "security_compliance",
 ]
 
+FRONTEND_AXIS_KEYS: list[str] = [
+    "component_design",
+    "state_data",
+    "rendering_perf",
+    "architecture_build",
+    "testing_quality",
+    "accessibility_ux",
+    "delivery_security",
+]
+
+DATA_AXIS_KEYS: list[str] = [
+    "data_modeling",
+    "pipeline_orchestration",
+    "streaming_realtime",
+    "processing_perf",
+    "data_quality",
+    "platform_ops",
+    "governance_security",
+]
+
 # 트랙이 달라도 축 개수는 7로 고정한다 — 25문항 안에서 축당 확신도를 채울 수 있는 상한이다.
 AXIS_COUNT = 7
 
@@ -41,7 +61,34 @@ TRACK_ALIASES: dict[str, str] = {
     "ops": "devops",
     "infra": "devops",
     "sre": "devops",
+    "frontend": "frontend",
+    "fe": "frontend",
+    "front": "frontend",
+    "web": "frontend",
+    "data": "data",
+    "de": "data",
+    "dataeng": "data",
+    "data-engineering": "data",
 }
+
+DEFAULT_LANG = "ko"
+
+# 루브릭·리포트 언어. ko 가 원본이고 나머지는 rubric/<lang>/ 아래에 같은 구조의 번역본을 둔다.
+LANGS: tuple[str, ...] = ("ko", "en")
+
+
+def resolve_lang(lang: str | None) -> str:
+    key = (lang or "").strip().lower()
+    if not key:
+        return DEFAULT_LANG
+    if key not in LANGS:
+        raise LvtestError(
+            "unknown_lang",
+            f"unknown language '{lang}'; use one of {sorted(LANGS)}",
+            lang=lang,
+            available=sorted(LANGS),
+        )
+    return key
 
 
 def available_tracks() -> list[str]:
@@ -120,8 +167,9 @@ class Rubric(BaseModel):
         raise KeyError(key)
 
 
-def rubric_path(track: str) -> Path:
-    return Path(__file__).parent / "rubric" / f"{track}.yaml"
+def rubric_path(track: str, lang: str = DEFAULT_LANG) -> Path:
+    base = Path(__file__).parent / "rubric"
+    return base / f"{track}.yaml" if lang == DEFAULT_LANG else base / lang / f"{track}.yaml"
 
 
 def parse_rubric(data: dict) -> Rubric:
@@ -139,14 +187,16 @@ def parse_rubric(data: dict) -> Rubric:
         raise LvtestError("invalid_rubric", f"rubric is invalid: {e}") from e
 
 
-def load_rubric(track: str = DEFAULT_TRACK) -> Rubric:
+def load_rubric(track: str | None = DEFAULT_TRACK, lang: str | None = DEFAULT_LANG) -> Rubric:
     track = resolve_track(track)
-    path = rubric_path(track)
+    lang = resolve_lang(lang)
+    path = rubric_path(track, lang)
     if not path.exists():
         raise LvtestError(
             "unknown_track",
-            f"no rubric file for track '{track}'",
+            f"no rubric file for track '{track}' (lang '{lang}')",
             track=track,
+            lang=lang,
             available=available_tracks(),
         )
     data = yaml.safe_load(path.read_text(encoding="utf-8"))

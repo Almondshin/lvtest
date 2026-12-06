@@ -29,7 +29,7 @@ def test_axis_lookup():
 
 def test_unknown_track_raises():
     with pytest.raises(LvtestError) as ei:
-        load_rubric("frontend")
+        load_rubric("mobile")
     assert ei.value.code == "unknown_track"
 
 
@@ -85,7 +85,7 @@ def test_load_rejects_rubric_whose_track_field_disagrees_with_its_filename(tmp_p
     data["track"] = "devops"
     path = tmp_path / "backend.yaml"
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    monkeypatch.setattr(rubric_mod, "rubric_path", lambda track: tmp_path / f"{track}.yaml")
+    monkeypatch.setattr(rubric_mod, "rubric_path", lambda track, lang="ko": tmp_path / f"{track}.yaml")
     with pytest.raises(LvtestError) as ei:
         load_rubric("backend")
     assert ei.value.code == "invalid_rubric"

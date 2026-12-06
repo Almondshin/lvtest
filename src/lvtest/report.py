@@ -10,8 +10,83 @@ from lvtest.paths import reports_dir
 from lvtest.rubric import Rubric
 from lvtest.scoring import CONFIDENCE_THRESHOLD, AxisStats, Overall, level_from_overall
 
-END_REASON_LABEL = {"done": "확신도 충족", "max": "문항 상한 도달", "user_stop": "사용자 중단"}
-KIND_LABEL = {"dont_know": "(모르겠다)", "pass": "(넘어감)", "ungradable": "(채점 불가)"}
+# 리포트 문구. 키는 두 언어가 정확히 같아야 한다(tests/test_lang.py 가 확인).
+STRINGS: dict[str, dict[str, str]] = {
+    "ko": {
+        "title": "# {label} 레벨테스트 결과 — {date}",
+        "overall_none": "## 종합: 판정 불가 (채점된 답변 없음)",
+        "overall": "## 종합: L{level} {name}",
+        "neighbor": " (L{level} 경계)",
+        "bottleneck": " · 병목: {axis} {score}",
+        "average": "평균 {score}",
+        "end_line": "종료 사유: {reason} ({n}문항) · 루브릭 v{version}",
+        "end_done": "확신도 충족",
+        "end_max": "문항 상한 도달",
+        "end_user_stop": "사용자 중단",
+        "undetermined": "> 미확정 축 (채점된 답변 없음): ",
+        "low_confidence": "> 확신 부족 축 ({threshold} 미만): ",
+        "axes_heading": "## 축별 결과",
+        "axes_header": "| 축 | 점수 | 확신 | 근거 (답변 인용) | 부족했던 것 |",
+        "strengths": "## 강점",
+        "weaknesses": "## 약점",
+        "none": "- (없음)",
+        "next_level": "## 다음 레벨로 가려면",
+        "compare_heading": "## 지난 결과와 비교",
+        "compare_prev": "이전 세션: {id} ({date})",
+        "compare_na": "루브릭 변경으로 비교 불가 — {reason}",
+        "compare_header": "| 축 | 이전 | 이번 | 변화 |",
+        "compare_overall": "종합",
+        "incomparable": "루브릭 버전이 다름 (이전 v{prev}, 현재 v{now})",
+        "summary": "## 총평",
+        "appendix": "## 부록: 전체 문답",
+        "hook": " — 훅: {hook}",
+        "unanswered": "> (미응답)",
+        "kind_dont_know": "(모르겠다)",
+        "kind_pass": "(넘어감)",
+        "kind_ungradable": "(채점 불가)",
+        "quote": "> 답변 인용: {quote}",
+        "evidence": "근거 L{level} · strength {strength:.1f}",
+    },
+    "en": {
+        "title": "# {label} Level Test Result — {date}",
+        "overall_none": "## Overall: undetermined (no graded answers)",
+        "overall": "## Overall: L{level} {name}",
+        "neighbor": " (borderline L{level})",
+        "bottleneck": " · bottleneck: {axis} {score}",
+        "average": "Average {score}",
+        "end_line": "Ended: {reason} ({n} questions) · rubric v{version}",
+        "end_done": "confidence reached",
+        "end_max": "question limit reached",
+        "end_user_stop": "stopped by user",
+        "undetermined": "> Undetermined axes (no graded answers): ",
+        "low_confidence": "> Low-confidence axes (below {threshold}): ",
+        "axes_heading": "## Results by Axis",
+        "axes_header": "| Axis | Score | Confidence | Evidence (answer quote) | Gaps |",
+        "strengths": "## Strengths",
+        "weaknesses": "## Weaknesses",
+        "none": "- (none)",
+        "next_level": "## To Reach the Next Level",
+        "compare_heading": "## Compared with the Previous Result",
+        "compare_prev": "Previous session: {id} ({date})",
+        "compare_na": "Not comparable because the rubric changed — {reason}",
+        "compare_header": "| Axis | Previous | Now | Change |",
+        "compare_overall": "Overall",
+        "incomparable": "rubric version differs (previous v{prev}, current v{now})",
+        "summary": "## Summary",
+        "appendix": "## Appendix: Full Q&A",
+        "hook": " — hook: {hook}",
+        "unanswered": "> (no answer)",
+        "kind_dont_know": "(don't know)",
+        "kind_pass": "(passed)",
+        "kind_ungradable": "(ungradable)",
+        "quote": "> Answer quote: {quote}",
+        "evidence": "evidence L{level} · strength {strength:.1f}",
+    },
+}
+
+
+def strings(lang: str) -> dict[str, str]:
+    return STRINGS.get(lang, STRINGS["ko"])
 
 
 def report_filename(session: Session) -> str:
@@ -75,7 +150,9 @@ def index_entry(session: Session, stats: dict[str, AxisStats], overall: Overall,
 def build_comparison(prev: dict, stats: dict[str, AxisStats], overall: Overall, session: Session) -> dict:
     out = {"previous_id": prev["id"], "previous_date": prev.get("date"), "comparable": prev.get("rubric_version") == session.rubric_version}
     if not out["comparable"]:
-        out["reason"] = f"루브릭 버전이 다름 (이전 v{prev.get('rubric_version')}, 현재 v{session.rubric_version})"
+        out["reason"] = strings(session.lang)["incomparable"].format(
+            prev=prev.get("rubric_version"), now=session.rubric_version
+        )
         return out
 
     def delta(a, b):
@@ -120,16 +197,17 @@ def _gaps(session: Session, axis: str) -> list[str]:
     return seen
 
 
-def _turn_line(turn: Turn) -> list[str]:
+def _turn_line(turn: Turn, T: dict[str, str]) -> list[str]:
     lines = [f"**Q{turn.question_no} (S{turn.stage})** {turn.question}"]
     g = turn.grade
     if g is None:
-        lines.append("> (미응답)")
+        lines.append(T["unanswered"])
     elif g.answer_kind != "answered":
-        lines.append(f"> {KIND_LABEL[g.answer_kind]} · 근거 L{g.level_evidence} · strength {g.strength:.1f}")
+        evidence = T["evidence"].format(level=g.level_evidence, strength=g.strength)
+        lines.append(f"> {T['kind_' + g.answer_kind]} · {evidence}")
     else:
-        lines.append(f"> 답변 인용: {_cell(g.quote, 400)}")
-        lines.append(f"> 근거 L{g.level_evidence} · strength {g.strength:.1f}")
+        lines.append(T["quote"].format(quote=_cell(g.quote, 400)))
+        lines.append("> " + T["evidence"].format(level=g.level_evidence, strength=g.strength))
     lines.append("")
     return lines
 
@@ -138,37 +216,41 @@ def render_report(
     session: Session, rubric: Rubric, stats: dict[str, AxisStats], overall: Overall, comparison: dict | None
 ) -> str:
     name = {a.key: a.name for a in rubric.axes}
+    T = strings(session.lang)
     L: list[str] = []
-    L.append(f"# {rubric.label} 레벨테스트 결과 — {session.created_at[:10]}")
+    L.append(T["title"].format(label=rubric.label, date=session.created_at[:10]))
     L.append("")
 
     # 종합
     if overall.level is None:
-        L.append("## 종합: 판정 불가 (채점된 답변 없음)")
+        L.append(T["overall_none"])
     else:
-        head = f"## 종합: L{overall.level} {rubric.levels[overall.level]}"
+        head = T["overall"].format(level=overall.level, name=rubric.levels[overall.level])
         if overall.neighbor is not None:
-            head += f" (L{overall.neighbor} 경계)"
+            head += T["neighbor"].format(level=overall.neighbor)
         L.append(head)
         L.append("")
-        bottleneck = f" · 병목: {name[overall.bottleneck]} {_fmt_score(stats[overall.bottleneck].score)}" if overall.bottleneck else ""
-        L.append(f"평균 {overall.score:.1f}{bottleneck}")
+        bottleneck = (
+            T["bottleneck"].format(axis=name[overall.bottleneck], score=_fmt_score(stats[overall.bottleneck].score))
+            if overall.bottleneck else ""
+        )
+        L.append(T["average"].format(score=f"{overall.score:.1f}") + bottleneck)
     L.append("")
-    reason = END_REASON_LABEL.get(session.end_reason or "", session.end_reason or "—")
-    L.append(f"종료 사유: {reason} ({session.question_no}문항) · 루브릭 v{session.rubric_version}")
+    reason = T.get(f"end_{session.end_reason}", session.end_reason or "—")
+    L.append(T["end_line"].format(reason=reason, n=session.question_no, version=session.rubric_version))
     if overall.undetermined:
         L.append("")
-        L.append("> 미확정 축 (채점된 답변 없음): " + ", ".join(name[k] for k in overall.undetermined))
+        L.append(T["undetermined"] + ", ".join(name[k] for k in overall.undetermined))
     low = [k for k, s in stats.items() if s.score is not None and s.confidence < CONFIDENCE_THRESHOLD]
     if low:
         L.append("")
-        L.append(f"> 확신 부족 축 ({CONFIDENCE_THRESHOLD} 미만): " + ", ".join(name[k] for k in low))
+        L.append(T["low_confidence"].format(threshold=CONFIDENCE_THRESHOLD) + ", ".join(name[k] for k in low))
     L.append("")
 
     # 축별 결과
-    L.append("## 축별 결과")
+    L.append(T["axes_heading"])
     L.append("")
-    L.append("| 축 | 점수 | 확신 | 근거 (답변 인용) | 부족했던 것 |")
+    L.append(T["axes_header"])
     L.append("|---|---|---|---|---|")
     for k, s in stats.items():
         best = _best_turn(session, k)
@@ -179,16 +261,16 @@ def render_report(
 
     # 강점 / 약점
     scored = sorted(((k, round(s.score, 2)) for k, s in stats.items() if s.score is not None), key=lambda kv: -kv[1])
-    L.append("## 강점")
+    L.append(T["strengths"])
     L.append("")
     for k, sc in scored[:2]:
         best = _best_turn(session, k)
         sig = f" — {', '.join(best.grade.signals[:2])}" if best and best.grade.signals else ""
         L.append(f"- {name[k]} ({sc:.1f}){sig}")
     if not scored:
-        L.append("- (없음)")
+        L.append(T["none"])
     L.append("")
-    L.append("## 약점")
+    L.append(T["weaknesses"])
     L.append("")
     axis_order = {a.key: i for i, a in enumerate(rubric.axes)}
     weakest = sorted(scored, key=lambda kv: (kv[1], axis_order[kv[0]]))[:2]
@@ -197,11 +279,11 @@ def render_report(
         gap = f" — {', '.join(gaps[:2])}" if gaps else ""
         L.append(f"- {name[k]} ({sc:.1f}){gap}")
     if not scored:
-        L.append("- (없음)")
+        L.append(T["none"])
     L.append("")
 
     # 다음 레벨
-    L.append("## 다음 레벨로 가려면")
+    L.append(T["next_level"])
     L.append("")
     for k, sc in weakest:
         cur, _ = level_from_overall(sc)
@@ -214,40 +296,40 @@ def render_report(
             L.append(f"- {anchor}")
         L.append("")
     if not weakest:
-        L.append("- (없음)")
+        L.append(T["none"])
         L.append("")
 
     # 비교
     if comparison is not None:
-        L.append("## 지난 결과와 비교")
+        L.append(T["compare_heading"])
         L.append("")
-        L.append(f"이전 세션: {comparison['previous_id']} ({comparison.get('previous_date')})")
+        L.append(T["compare_prev"].format(id=comparison["previous_id"], date=comparison.get("previous_date")))
         L.append("")
         if not comparison["comparable"]:
-            L.append(f"루브릭 변경으로 비교 불가 — {comparison['reason']}")
+            L.append(T["compare_na"].format(reason=comparison["reason"]))
         else:
-            L.append("| 축 | 이전 | 이번 | 변화 |")
+            L.append(T["compare_header"])
             L.append("|---|---|---|---|")
             for k, d in comparison["axes"].items():
                 L.append(f"| {name[k]} | {_fmt_score(d['prev'])} | {_fmt_score(d['now'])} | {_fmt_delta(d['delta'])} |")
             o = comparison["overall"]
-            L.append(f"| **종합** | {_fmt_score(o['prev'])} | {_fmt_score(o['now'])} | {_fmt_delta(o['delta'])} |")
+            L.append(f"| **{T['compare_overall']}** | {_fmt_score(o['prev'])} | {_fmt_score(o['now'])} | {_fmt_delta(o['delta'])} |")
         L.append("")
 
     # 총평
     if session.summary:
-        L.append("## 총평")
+        L.append(T["summary"])
         L.append("")
         L.append(session.summary.strip())
         L.append("")
 
     # 부록
-    L.append("## 부록: 전체 문답")
+    L.append(T["appendix"])
     L.append("")
     for t in session.threads:
-        hook = f" — 훅: {t.hook}" if t.hook else ""
+        hook = T["hook"].format(hook=t.hook) if t.hook else ""
         L.append(f"### {name[t.axis]}{hook}")
         L.append("")
         for turn in t.turns:
-            L.extend(_turn_line(turn))
+            L.extend(_turn_line(turn, T))
     return "\n".join(L).rstrip() + "\n"
