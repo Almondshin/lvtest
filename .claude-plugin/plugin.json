@@ -1,6 +1,6 @@
 {
   "name": "lvtest",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Resume-based developer level test. Interviews you with follow-up questions on your own resume, grades 7 axes against a fixed rubric, and reports an L1–L5 level. Backend track built in; frontend, DevOps and data engineering available as add-on tracks. English and Korean.",
   "author": {
     "name": "Almondshin"

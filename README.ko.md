@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-lvtest는 본인 이력서를 바탕으로 인터뷰하는 Claude Code 플러그인입니다. 면접관처럼 **꼬리 질문**을 이어가며 역량 7개 축을 고정된 루브릭에 따라 1~5점으로 채점하고, 종합 레벨(L1 입문 ~ L5 스태프)을 알려 줍니다.
+lvtest는 본인 이력서를 바탕으로 인터뷰합니다. Claude Code 플러그인(`/lvtest`)으로도, 다른 MCP 클라이언트에서 쓰는 MCP 서버로도 실행됩니다. 면접관처럼 **꼬리 질문**을 이어가며 역량 7개 축을 고정된 루브릭에 따라 1~5점으로 채점하고, 종합 레벨(L1 입문 ~ L5 스태프)을 알려 줍니다.
 
 **자기 평가 도구**입니다. 지금 수준과 다음에 채울 부분을 확인하는 용도이고, 지원자 선별용으로 만든 것이 아닙니다.
 
@@ -30,6 +30,8 @@ lvtest는 본인 이력서를 바탕으로 인터뷰하는 Claude Code 플러그
 
 ## 설치
 
+### Claude Code 플러그인
+
 이 저장소의 플러그인 마켓플레이스에서:
 
 ```
@@ -44,9 +46,34 @@ git clone https://github.com/Almondshin/lvtest ~/dev/lvtest
 claude --plugin-dir ~/dev/lvtest
 ```
 
+### MCP 서버
+
+같은 엔진을 로컬 MCP 서버(stdio)로도 쓸 수 있습니다. Claude 데스크톱, Claude Code, Cursor 등 MCP 클라이언트에서 동작합니다. 사용자 컴퓨터에서 실행되고, 별도 서버로 전송되는 데이터는 없습니다.
+
+```json
+{
+  "mcpServers": {
+    "lvtest": {
+      "command": "uvx",
+      "args": ["--from", "lvtest", "lvtest-mcp"]
+    }
+  }
+}
+```
+
+Claude Code에서는:
+
+```bash
+claude mcp add lvtest -- uvx --from lvtest lvtest-mcp
+```
+
+PyPI 대신 이 저장소에서 바로 실행하려면 `"args": ["--from", "git+https://github.com/Almondshin/lvtest", "lvtest-mcp"]`를 쓰세요.
+
+그다음 평소 말로 요청하면 됩니다. 예: "~/Documents/resume.pdf로 레벨테스트 해 줘", "이력서 없이 백엔드 레벨테스트". 클라이언트가 프롬프트 목록을 보여 주면 `lvtest` 프롬프트를 골라도 됩니다. 서버는 도구 14개(`lvtest_start`, `lvtest_next`, `lvtest_grade`, `lvtest_finish`, `lvtest_audit` 등)를 제공하고, 모델은 `lvtest_guide`가 돌려주는 절차를 따릅니다.
+
 ## 사용법
 
-Claude Code 안에서:
+Claude Code 안에서, 플러그인으로:
 
 ```
 /lvtest ~/Documents/resume.pdf            # 백엔드 (기본)
@@ -70,7 +97,7 @@ Claude Code 안에서:
 | 담당 | 하는 일 |
 |---|---|
 | **`lvtest` CLI** (결정론) | 이력서 텍스트 추출, 세션 상태 저장, 다음 축·깊이 선택, 채점 JSON 검증, 점수·확신도 계산, 종료 판정, 리포트 생성, 과거 비교 |
-| **Claude** (`skills/lvtest/SKILL.md` 절차대로) | 이력서에서 축별 근거(훅) 추출, 질문 작성, 답변을 루브릭에 대조해 채점 JSON 작성, 총평 작성 |
+| **Claude** (`skills/lvtest/SKILL.md` 절차, MCP에서는 `lvtest_guide` 절차대로) | 이력서에서 축별 근거(훅) 추출, 질문 작성, 답변을 루브릭에 대조해 채점 JSON 작성, 총평 작성 |
 
 한 턴은 이렇게 진행됩니다.
 
@@ -123,6 +150,7 @@ uv sync
 uv run pytest
 uv run lvtest --help
 uv run lvtest tracks     # 트랙별 축 목록
+uv run lvtest-mcp        # MCP 서버 (stdio)
 ```
 
 내장 루브릭은 `src/lvtest/rubric/<track>.yaml`(한국어, 원본)과 `src/lvtest/rubric/en/<track>.yaml`(영어)에 있습니다.

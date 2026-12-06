@@ -1,8 +1,10 @@
 # lvtest — resume-based developer level test
 
+<!-- mcp-name: io.github.Almondshin/lvtest -->
+
 [한국어](README.ko.md)
 
-lvtest is a Claude Code plugin that interviews you on your own resume. It asks follow-up questions the way an interviewer would, grades seven competency axes from 1 to 5 against a fixed rubric, and reports an overall level from L1 (Entry) to L5 (Staff).
+lvtest interviews you on your own resume. It runs as a Claude Code plugin (`/lvtest`) or as an MCP server for any MCP client. It asks follow-up questions the way an interviewer would, grades seven competency axes from 1 to 5 against a fixed rubric, and reports an overall level from L1 (Entry) to L5 (Staff).
 
 It is a **self-assessment tool**: use it to find out where you stand and what to work on next. It is not designed to screen candidates.
 
@@ -30,6 +32,8 @@ This repository contains the engine and the backend track. The add-on tracks are
 
 ## Install
 
+### Claude Code plugin
+
 From the plugin marketplace in this repository:
 
 ```
@@ -44,9 +48,34 @@ git clone https://github.com/Almondshin/lvtest ~/dev/lvtest
 claude --plugin-dir ~/dev/lvtest
 ```
 
+### MCP server
+
+The same engine is available as a local MCP server (stdio), for Claude Desktop, Claude Code, Cursor and other MCP clients. It runs on your machine; nothing is sent to a server of ours.
+
+```json
+{
+  "mcpServers": {
+    "lvtest": {
+      "command": "uvx",
+      "args": ["--from", "lvtest", "lvtest-mcp"]
+    }
+  }
+}
+```
+
+In Claude Code:
+
+```bash
+claude mcp add lvtest -- uvx --from lvtest lvtest-mcp
+```
+
+To run it straight from this repository instead of PyPI, use `"args": ["--from", "git+https://github.com/Almondshin/lvtest", "lvtest-mcp"]`.
+
+Then ask for it in plain words — "run a level test on ~/Documents/resume.pdf", "level test, backend, in English, no resume" — or pick the `lvtest` prompt if your client lists prompts. The server exposes 14 tools (`lvtest_start`, `lvtest_next`, `lvtest_grade`, `lvtest_finish`, `lvtest_audit`, …) and the model follows the procedure returned by `lvtest_guide`.
+
 ## Usage
 
-Inside Claude Code:
+Inside Claude Code, with the plugin:
 
 ```
 /lvtest ~/Documents/resume.pdf            # backend (default)
@@ -70,7 +99,7 @@ The design goal is that the result does not drift from run to run. Claude does o
 | Who | Does what |
 |---|---|
 | **`lvtest` CLI** (deterministic) | extracts resume text, stores session state, chooses the next axis and depth, validates grade JSON, computes scores and confidence, decides when to stop, renders the report, compares with history |
-| **Claude** (following `skills/lvtest/SKILL.md`) | extracts per-axis hooks from the resume, writes each question, compares each answer with the rubric and writes the grade JSON, writes the final summary |
+| **Claude** (following `skills/lvtest/SKILL.md`, or `lvtest_guide` over MCP) | extracts per-axis hooks from the resume, writes each question, compares each answer with the rubric and writes the grade JSON, writes the final summary |
 
 One turn:
 
@@ -123,6 +152,7 @@ uv sync
 uv run pytest
 uv run lvtest --help
 uv run lvtest tracks     # tracks and their axes
+uv run lvtest-mcp        # MCP server on stdio
 ```
 
 The built-in rubrics live in `src/lvtest/rubric/<track>.yaml` (Korean, the source) and `src/lvtest/rubric/en/<track>.yaml` (English).
