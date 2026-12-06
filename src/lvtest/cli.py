@@ -5,8 +5,9 @@ import typer
 
 from lvtest import __version__, engine
 from lvtest.errors import LvtestError
+from lvtest.rubric import DEFAULT_LANG, DEFAULT_TRACK, LANGS, TRACK_ALIASES, available_tracks
 
-app = typer.Typer(add_completion=False, help="이력서 기반 백엔드 레벨테스트 엔진")
+app = typer.Typer(add_completion=False, help="Resume-based developer level test engine (backend / frontend / devops / data)")
 
 
 def _emit(obj) -> None:
@@ -38,7 +39,7 @@ def _read_json_arg(value: str, what: str) -> dict:
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
-    version: bool = typer.Option(False, "--version", help="버전 출력"),
+    version: bool = typer.Option(False, "--version", help="Print the version"),
 ) -> None:
     if version:
         _emit({"lvtest": __version__})
@@ -48,15 +49,23 @@ def main(
         raise typer.Exit()
 
 
-@app.command(help="이력서로 새 세션을 만든다")
+@app.command(help="Create a session from a resume file (or from --text, a self-introduction)")
 def start(
-    resume_path: str = typer.Argument(..., help="pdf / docx / md 이력서 경로"),
-    track: str = typer.Option("backend", "--track"),
+    resume_path: str | None = typer.Argument(None, help="Path to a pdf / docx / md resume (omit when using --text)"),
+    track: str = typer.Option(
+        DEFAULT_TRACK,
+        "--track",
+        help=f"Track {available_tracks()} · aliases {sorted(TRACK_ALIASES)}",
+    ),
+    lang: str = typer.Option(DEFAULT_LANG, "--lang", help=f"Rubric and report language {sorted(LANGS)}"),
+    text: str | None = typer.Option(None, "--text", help="Self-introduction text used instead of a resume (- reads stdin)"),
 ) -> None:
-    _run(engine.start, resume_path, track)
+    if text == "-":
+        text = sys.stdin.read()
+    _run(engine.start, resume_path, track, lang=lang, text=text)
 
 
-@app.command(help="Claude가 만든 축별 프로파일 JSON을 저장한다 (--json - 이면 stdin)")
+@app.command(help="Store the per-axis profile JSON written by Claude (--json - reads stdin)")
 def profile(session_id: str, json_: str | None = typer.Option(None, "--json")) -> None:
     if json_ is None:
         _emit(LvtestError("invalid_json", "pass --json <profile> (or --json - for stdin)").to_dict())
@@ -64,12 +73,12 @@ def profile(session_id: str, json_: str | None = typer.Option(None, "--json")) -
     _run(lambda: engine.profile(session_id, _read_json_arg(json_, "profile")))
 
 
-@app.command("next", help="다음에 물을 축·단계·앵커를 돌려준다 (상태 변경 없음)")
+@app.command("next", help="Return the axis, depth stage and anchors to ask about next (no state change)")
 def next_cmd(session_id: str) -> None:
     _run(engine.next_question, session_id)
 
 
-@app.command(help="실제로 던진 질문을 기록한다")
+@app.command(help="Record the question that was actually asked")
 def ask(session_id: str, question: str | None = typer.Option(None, "--question")) -> None:
     if question is None:
         _emit(LvtestError("invalid_question", 'pass --question "<text>"').to_dict())
@@ -79,7 +88,7 @@ def ask(session_id: str, question: str | None = typer.Option(None, "--question")
     _run(engine.ask, session_id, question)
 
 
-@app.command(help="채점 JSON을 검증·기록한다 (--json - 이면 stdin, --ungradable 이면 채점 불가로 기록)")
+@app.command(help="Validate and record a grade JSON (--json - reads stdin, --ungradable records an ungradable answer)")
 def grade(
     session_id: str,
     json_: str | None = typer.Option(None, "--json"),
@@ -94,12 +103,12 @@ def grade(
     _run(lambda: engine.grade(session_id, _read_json_arg(json_, "grade")))
 
 
-@app.command(help="현재 상태와 다음 할 일을 돌려준다 (복구용)")
+@app.command(help="Return the current state and what to do next (for recovery)")
 def status(session_id: str) -> None:
     _run(engine.status, session_id)
 
 
-@app.command(help="리포트를 만든다. --summary 로 총평을 붙여 다시 호출 가능")
+@app.command(help="Write the report. Call again with --summary to attach the summary")
 def finish(
     session_id: str,
     reason: str | None = typer.Option(None, "--reason", help="done | max | user_stop"),
@@ -108,12 +117,30 @@ def finish(
     _run(engine.finish, session_id, reason, summary)
 
 
-@app.command(help="완료된 세션 목록 (최신순)")
+@app.command(help="Return questions and answers for re-grading (original grades are left out)")
+def transcript(session_id: str) -> None:
+    _run(engine.transcript, session_id)
+
+
+@app.command(help="Compare re-grades with the original grades (--json - reads stdin; the session is not changed)")
+def audit(session_id: str, json_: str | None = typer.Option(None, "--json")) -> None:
+    if json_ is None:
+        _emit(LvtestError("invalid_json", "pass --json <regrades> (or --json - for stdin)").to_dict())
+        raise typer.Exit(code=1)
+    _run(lambda: engine.audit(session_id, _read_json_arg(json_, "audit")))
+
+
+@app.command(help="List the supported tracks and their axes")
+def tracks() -> None:
+    _run(engine.tracks)
+
+
+@app.command(help="List finished sessions (newest first)")
 def history() -> None:
     _run(engine.history)
 
 
-@app.command(help="미완료 세션 목록")
+@app.command(help="List unfinished sessions")
 def sessions() -> None:
     _run(engine.sessions)
 

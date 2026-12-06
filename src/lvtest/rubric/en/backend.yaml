@@ -1,0 +1,113 @@
+version: "1"
+track: backend
+label: Backend
+levels:
+  1: Entry
+  2: Junior
+  3: Mid
+  4: Senior
+  5: Staff
+stages:
+  1: {goal: "Experience check — what exactly did you do, and how", pass_level: 2}
+  2: {goal: "Rationale — why did you make that choice, and what were the alternatives", pass_level: 3}
+  3: {goal: "Trade-offs and limits — what are the downsides of that choice, and under what conditions does it break", pass_level: 4}
+  4: {goal: "Deep dive — what would you do under 10x traffic, changed requirements, or failure conditions", pass_level: 5}
+axes:
+  api_design:
+    name: API & Service Design
+    description: Contract design, error responses, versioning, idempotency, authentication boundaries
+    levels:
+      1: ["Builds endpoints at the level of framework examples", "Cannot distinguish the meanings of HTTP methods and status codes"]
+      2: ["Designs resources and methods that follow REST conventions", "Has experience unifying the error response format", "Handles request validation with framework features"]
+      3: ["Designs APIs that account for idempotency, pagination, and partial failure", "Has agreed on a contract (schema, version) with clients and changed it without breaking them", "Handles authentication and authorization consistently at the API boundary"]
+      4: ["Has operated versioning and deprecation policies that evolve an API while preserving backward compatibility", "Has designed API contracts used by multiple teams and external partners and supported them with documentation and SDKs", "Has designed gateway, rate-limit, and timeout policies"]
+      5: ["Has created organization-wide API design standards and a review process and made them stick", "Has redesigned the API surface along domain boundaries to reduce system coupling"]
+    probes:
+      1: "Quote the resume's mention of an API/service, pick one endpoint, and have the candidate explain its request, response, and error formats themselves"
+      2: "Have the candidate explain why the API was shaped that way (resource structure, error format, authentication scheme) and compare it with other options"
+      3: "Ask how the design breaks when a client retries, when a field has to change, or when a partial failure occurs"
+      4: "Change the conditions to many external partners using the API with backward compatibility to be maintained for two years, and ask how they would evolve it"
+  data_db:
+    name: Data Modeling, Databases & Transactions
+    description: Schema, indexes, isolation levels, locks, migrations
+    levels:
+      1: ["Builds CRUD with an ORM", "Cannot explain the concepts of transactions and indexes"]
+      2: ["Has created basic indexes and looked at a slow query with EXPLAIN", "Understands and uses transactions as roughly 'grouping things together'"]
+      3: ["Knows the differences between isolation levels and states the reasoning behind actual choices", "Has recognized and resolved N+1 problems", "Decides between normalization and denormalization based on read patterns"]
+      4: ["Has diagnosed lock contention and deadlocks and avoided them by design (lock ordering, optimistic locking, queues)", "Has designed and executed zero-downtime schema migrations", "Has tuned composite and covering indexes based on execution plans"]
+      5: ["Has managed the impact of data model changes across multiple services and teams", "Has derived the consistency model (strong/eventual) from requirements and decided on sharding and replication strategies"]
+    probes:
+      1: "Quote the resume's DB/data-related claims and have the candidate pin down the scope they personally designed and wrote (tables, queries, transactions)"
+      2: "Have the candidate explain why they chose that isolation level/lock/schema/index and compare it with the alternatives"
+      3: "Ask how that choice breaks under hot rows, long transactions, schema changes, or a surge in data volume"
+      4: "Change the conditions to 10x data, multiple regions, strong consistency requirements, and zero-downtime migration, and have them redo the design"
+  concurrency_perf:
+    name: Concurrency, Performance & Caching
+    description: Race conditions, N+1, cache invalidation, bottleneck measurement, pool configuration
+    levels:
+      1: ["Has no awareness that concurrent requests can cause problems", "Handles performance at the level of 'if it is slow, scale up the server'"]
+      2: ["Knows what a race condition is and has prevented one with a lock", "Has improved response time by adding a cache (invalidation is a simple TTL)"]
+      3: ["Has found and fixed bottlenecks by measuring them (profiling, APM, load testing)", "Explains cache invalidation strategies and consistency issues", "Sets connection pool and thread pool sizes with justification"]
+      4: ["Has solved race conditions in distributed environments with patterns such as distributed locks, idempotency keys, and the outbox", "Has designed for cache stampedes, hot keys, and fallback on failure", "Has set and met p99 latency and throughput targets"]
+      5: ["Has established system-wide capacity plans and performance budgets and got teams to adhere to them", "Has designed overload-handling architecture such as backpressure, load shedding, and priority queues"]
+    probes:
+      1: "Quote the resume's performance improvement/concurrency/cache claims and have the candidate pin down what they measured, how, and how much it improved"
+      2: "Ask why they chose that approach (lock type, cache placement and TTL, pool size) and what the alternatives were"
+      3: "Ask how the design breaks when the cache serves a wrong value, a lock is held for a long time, or traffic spikes"
+      4: "Change the conditions to 10x traffic, multiple instances, and partial failure, and have them redo the concurrency and performance design"
+  architecture:
+    name: Architecture & Trade-offs
+    description: Layering, domain boundaries, messaging, monolith vs. microservices decisions
+    levels:
+      1: ["Uses the folder structure dictated by the framework as is", "Cannot explain why it is divided that way"]
+      2: ["Separates controller/service/repository layers and explains their roles", "Is conscious of the direction of dependencies between modules"]
+      3: ["Divides modules along domain boundaries and states the reasoning", "Has chosen between synchronous calls and asynchronous messaging depending on the situation", "Explains the monolith vs. microservices choice in terms of team size, deployment, and data"]
+      4: ["Has led service splits and merges and designed data ownership, consistency, and failure isolation", "Has handled ordering, duplication, and loss in an event-driven architecture", "Has measured technical debt and executed an incremental refactoring strategy"]
+      5: ["Has designed system boundaries spanning multiple teams and aligned them with the organizational structure", "Has recorded architecture decisions in ADRs or similar and led the organization's technical direction"]
+    probes:
+      1: "Quote the resume's mention of architecture/structure and have the candidate pin down what units it was divided into and which parts they decided themselves"
+      2: "Have the candidate explain why it was divided that way (layers, modules, services, sync/async) and state the trade-offs compared with other structures"
+      3: "Ask how the structure breaks when features grow, the team gets bigger, or one module fails"
+      4: "Have them redesign the structure under the conditions that three teams develop concurrently, release cadences differ, and data ownership overlaps"
+  testing_quality:
+    name: Testing & Quality
+    description: Test strategy, what not to test, CI, code review
+    levels:
+      1: ["Writes almost no tests or verifies only manually", "Cannot distinguish between types of tests"]
+      2: ["Writes unit tests and runs them in CI", "Has used test fixtures and mocks"]
+      3: ["Distinguishes unit/integration/E2E tests by purpose and decides their ratio", "States what not to test and why", "Knows why tests become brittle (time, external dependencies) and isolates them"]
+      4: ["Has raised deployment confidence through test strategy (eliminating flaky tests, contract tests, test containers)", "Has established code review standards and static analysis in the team", "Demands test design that prevents regressions in reviews"]
+      5: ["Has defined and improved the organization's quality metrics (defect escape rate, recovery time)", "Has built test infrastructure and guides that multiple teams adopted"]
+    probes:
+      1: "Quote the resume's mention of testing/quality/CI and have the candidate pin down which tests they wrote themselves and what those tests verified"
+      2: "Ask why they wrote that type of test in that ratio, and for the reasoning and alternatives behind choices such as mocks vs. a real DB"
+      3: "Ask about a case where tests passed but production broke, about flaky tests, and about what happens when there are external dependencies"
+      4: "Have them rebuild the test strategy under the conditions that deployments must happen several times a day and five services depend on one another"
+  ops_infra:
+    name: Operations, Deployment & Observability
+    description: Deployment methods, logs/metrics/traces, incident response, SLOs
+    levels:
+      1: ["Has someone else deploy, or deploys by manual copying", "Checks logs with print"]
+      2: ["Has packaged with Docker and deployed through CI/CD", "Looks at structured logs and basic metrics"]
+      3: ["Has traced an incident through logs, metrics, and traces to find its cause", "Has set up rollback, health checks, and zero-downtime deployment", "Has defined alerting thresholds and handled on-call"]
+      4: ["Has defined SLOs and operated on the basis of error budgets", "Has led incident postmortems and built recurrence prevention into the system", "Has managed infrastructure as code and eliminated drift between environments"]
+      5: ["Has designed and rolled out an organization-wide observability and deployment platform", "Has commanded large-scale incidents and improved the process"]
+    probes:
+      1: "Quote the resume's mention of deployment/operations/monitoring/incidents and have the candidate pin down the scope they personally set up and responded to"
+      2: "Have the candidate explain why they chose that deployment method/monitoring tool/alerting threshold and compare it with the alternatives"
+      3: "Ask how they actually traced it when the error rate rose right after a deployment or an alert fired in the middle of the night, and where the gaps in that setup are"
+      4: "Have them redesign the deployment and observability setup under the conditions of 20 services, multiple regions, and a 99.9% SLO"
+  security:
+    name: Security & Authentication
+    description: Authentication/authorization structure, token lifetime, secret management, OWASP
+    levels:
+      1: ["Uses authentication only with framework defaults", "Cannot explain how passwords and tokens are stored"]
+      2: ["Has implemented session/JWT authentication", "Separates secret values into environment variables", "Knows SQL injection and XSS and prevents them with the framework"]
+      3: ["Distinguishes authentication from authorization and has designed a permission model (roles, resources)", "Explains token expiry, refresh, and revocation strategies", "Applies the OWASP Top 10 in actual code reviews"]
+      4: ["Has designed OAuth2/OIDC flows and implemented service-to-service authentication (mTLS, service tokens)", "Has operated secret management (Vault, KMS) and key rotation", "Has done threat modeling and run a vulnerability response process"]
+      5: ["Has designed the organization's security architecture and policies and led audit and compliance responses", "Has commanded security incident response and improved the system for it"]
+    probes:
+      1: "Quote the resume's mention of authentication/security, or if there is none, pick one project and have the candidate pin down how login and permission handling were done"
+      2: "Have the candidate explain why they chose that authentication method (session/JWT/OAuth) and permission model and compare it with the alternatives"
+      3: "Ask how the design breaks when a token is leaked, permissions change, or calls between internal services are introduced"
+      4: "Have them redesign the authentication and authorization setup under the conditions of external partner integration, audit requirements, and multi-tenancy"

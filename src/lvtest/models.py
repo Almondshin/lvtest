@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 AnswerKind = Literal["answered", "dont_know", "pass", "ungradable"]
 State = Literal["need_profile", "need_question", "awaiting_answer", "need_finish", "finished"]
 EndReason = Literal["done", "max", "user_stop"]
+Lang = Literal["ko", "en"]
+ResumeSource = Literal["file", "text"]
 
 
 class Grade(BaseModel):
@@ -24,6 +26,7 @@ class Turn(BaseModel):
     stage: int
     question: str
     asked_at: str
+    answer: str = ""  # 답변 전문 — 채점 일관성 감사(transcript/audit)에서 다시 채점할 때 쓴다
     grade: Grade | None = None
 
 
@@ -45,6 +48,7 @@ class ResumeInfo(BaseModel):
     sha256: str
     text: str
     chars: int
+    source: ResumeSource = "file"  # text = 이력서 파일 없이 자기소개 텍스트로 시작한 세션
 
 
 class AvoidQuestion(BaseModel):
@@ -56,6 +60,7 @@ class Session(BaseModel):
     id: str
     created_at: str
     track: str
+    lang: Lang = "ko"
     rubric_version: str
     resume: ResumeInfo
     profile: dict[str, ProfileAxis] | None = None

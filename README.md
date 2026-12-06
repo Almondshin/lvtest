@@ -1,45 +1,126 @@
-# lvtest — 이력서 기반 백엔드 레벨테스트
+# lvtest — resume-based developer level test
 
-이력서(pdf / docx / md)를 읽고 면접관처럼 **꼬리 질문**을 이어가며 백엔드 역량 7개 축을 1~5점으로 채점하고 종합 레벨(L1 입문 ~ L5 스태프)을 판정하는 Claude Code 플러그인입니다.
+[한국어](README.ko.md)
 
-- 결정론 엔진(루브릭·채점 검증·확신도·종료·리포트)은 Python CLI `lvtest`
-- 질문 작성과 채점은 Claude Code 세션이 `skills/lvtest/SKILL.md` 절차대로 수행
-- 결과는 `~/.lvtest/reports/` 에 마크다운으로 저장되고, 다음 응시 때 과거와 비교
+lvtest is a Claude Code plugin that interviews you on your own resume. It asks follow-up questions the way an interviewer would, grades seven competency axes from 1 to 5 against a fixed rubric, and reports an overall level from L1 (Entry) to L5 (Staff).
 
-## 요구 사항
+It is a **self-assessment tool**: use it to find out where you stand and what to work on next. It is not designed to screen candidates.
 
-- [uv](https://docs.astral.sh/uv/) (Python 3.11+ 는 uv가 관리)
-- Claude Code
+```
+/lvtest ~/Documents/resume.pdf
+```
 
-## 설치·실행
+## Tracks
+
+One session covers one track. Each track has its own seven axes.
+
+| Track | Aliases | Axes |
+|---|---|---|
+| `backend` | `be`, `server` | API & service design · data modeling, databases & transactions · concurrency, performance & caching · architecture & trade-offs · testing & quality · operations, deployment & observability · security & authentication |
+| `frontend` | `fe`, `front`, `web` | component & UI design · state management & data fetching · rendering & performance · architecture & build · testing & quality · accessibility, UX & compatibility · delivery, observability & security |
+| `devops` | `ops`, `infra`, `sre` | IaC & provisioning · CI/CD & release · containers & orchestration · observability & incident response · reliability, scaling & capacity · network & infrastructure · security, secrets & compliance |
+| `data` | `de`, `dataeng`, `data-engineering` | data modeling & warehousing · batch pipelines & orchestration · streaming & real-time processing · distributed processing, performance & cost · data quality & testing · platform operations & observability · governance & security |
+
+## Requirements
+
+- [Claude Code](https://claude.com/claude-code)
+- [uv](https://docs.astral.sh/uv/) (uv manages Python 3.11+ for you)
+
+## Install
+
+From the plugin marketplace in this repository:
+
+```
+/plugin marketplace add Almondshin/lvtest
+/plugin install lvtest@lvtest
+```
+
+Or from a local clone:
 
 ```bash
 git clone https://github.com/Almondshin/lvtest ~/dev/lvtest
 claude --plugin-dir ~/dev/lvtest
 ```
 
-Claude Code 안에서:
+## Usage
+
+Inside Claude Code:
 
 ```
-/lvtest ~/Documents/resume.pdf
+/lvtest ~/Documents/resume.pdf            # backend (default)
+/lvtest fe ~/Documents/resume.pdf         # frontend
+/lvtest devops ~/Documents/resume.pdf     # DevOps / infrastructure
+/lvtest data ~/Documents/resume.pdf       # data engineering
+/lvtest devops en ~/Documents/resume.pdf  # force English (or `ko` for Korean)
+/lvtest be                                # no resume file: describe your experience instead
+/lvtest audit                             # measure grading consistency of the latest session
 ```
 
-## 동작 방식
+- **Resume formats**: pdf, docx, md, txt. Scanned PDFs without a text layer are not supported.
+- **Language**: English and Korean. Without a language token the interview follows the language you write in. Questions, rubric and report all use the session language.
+- **No resume**: omit the path and you are asked to paste your resume text or describe your experience in a few sentences. That text is used in place of the resume.
+- During the interview you can answer "I don't know", "skip", or "stop".
 
-1. `lvtest start` 가 이력서 텍스트를 추출해 세션을 만든다.
-2. Claude가 이력서에서 축별 근거(훅)를 뽑아 `lvtest profile` 로 저장한다.
-3. 반복: `lvtest next` 가 **가장 불확실한 축**과 깊이 단계(S1 경험 → S2 근거 → S3 트레이드오프 → S4 심화)를 고르면 Claude가 질문을 쓰고, 답변을 루브릭에 대조해 채점 JSON을 `lvtest grade` 로 넘긴다. 답이 단계 기준을 넘으면 같은 주제로 더 파고들고, 막히면 다른 축으로 옮긴다.
-4. 모든 축의 확신도가 0.7 이상이면(또는 25문항) 자동 종료 → `lvtest finish` 가 리포트를 만든다.
+A session takes about 15–22 questions (25 at most). The report is written to `~/.lvtest/reports/` as Markdown, and the next session on the same track is compared with it.
 
-역량 축: API·서비스 설계 / 데이터 모델링·DB·트랜잭션 / 동시성·성능·캐싱 / 아키텍처·트레이드오프 / 테스트·품질 / 운영·배포·관측 / 보안·인증
-루브릭: `src/lvtest/rubric/backend.yaml`
+## How it works
 
-## 개발
+The design goal is that the result does not drift from run to run. Claude does only the work that needs judgment; everything else is deterministic, tested Python.
+
+| Who | Does what |
+|---|---|
+| **`lvtest` CLI** (deterministic) | extracts resume text, stores session state, chooses the next axis and depth, validates grade JSON, computes scores and confidence, decides when to stop, renders the report, compares with history |
+| **Claude** (following `skills/lvtest/SKILL.md`) | extracts per-axis hooks from the resume, writes each question, compares each answer with the rubric and writes the grade JSON, writes the final summary |
+
+One turn:
+
+1. `lvtest next` picks **the axis it is least sure about** and a depth stage, and returns the rubric anchors for it.
+2. Claude writes one question that quotes your resume.
+3. You answer.
+4. Claude grades the answer against the anchors and submits it with `lvtest grade`; the CLI validates it and decides whether to continue.
+
+Depth stages: S1 experience → S2 rationale and alternatives → S3 trade-offs and limits → S4 changed conditions. If an answer clears the stage, the next question digs deeper on the same topic; otherwise the interview moves to another axis.
+
+Scoring:
+
+```
+axis score  = Σ(strength × level_evidence) / Σstrength
+variance    = Σ(strength × (level_evidence − score)²) / Σstrength
+confidence  = min(1, Σstrength / 2) × (1 − min(variance, 1) / 2)
+overall     = mean of the axis scores (equal weight)
+level       = floor(overall + 0.5), clamped to 1..5
+```
+
+The interview ends when every axis reaches confidence 0.7, or at 25 questions, or when you stop.
+
+### Grading consistency audit
+
+Grading is the one step an LLM performs, so lvtest can measure how stable it is. `/lvtest audit` re-grades every answer of a finished session without seeing the original grades, and `lvtest audit` compares the two: exact-agreement rate, within-one-level rate, mean level difference, how many pass/fail decisions flipped, and whether the overall level stayed the same. The audit never modifies the session.
+
+## Privacy
+
+Everything stays on your machine. Resume text, your answers, sessions and reports are stored under `~/.lvtest/` (override with `LVTEST_HOME`). lvtest itself makes no network calls (uv downloads the Python dependencies on first run); the interview runs inside your Claude Code session, so your answers go to Claude like any other message you type.
+
+## Development
 
 ```bash
 uv sync
 uv run pytest
 uv run lvtest --help
+uv run lvtest tracks     # tracks and their axes
 ```
 
-설계 문서: `docs/superpowers/specs/2026-08-24-lvtest-design.md`
+Rubrics live in `src/lvtest/rubric/<track>.yaml` (Korean, the source) and `src/lvtest/rubric/en/<track>.yaml` (English).
+
+To add a track:
+
+1. Write `src/lvtest/rubric/<track>.yaml` with exactly seven axes, and its translation `src/lvtest/rubric/en/<track>.yaml` with the same keys.
+2. Register its aliases in `TRACK_ALIASES` in `src/lvtest/rubric.py`.
+
+The tests check that every track loads in every language and that the translations have the same structure.
+
+Design notes (Korean): [`docs/how-lvtest-was-built.md`](docs/how-lvtest-was-built.md), [`docs/superpowers/specs/2026-08-24-lvtest-design.md`](docs/superpowers/specs/2026-08-24-lvtest-design.md)
+
+## License
+
+[MIT](LICENSE)

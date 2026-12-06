@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from lvtest.errors import LvtestError
 from lvtest.models import AvoidQuestion, ProfileAxis, ResumeInfo, Session
 from lvtest.resume import extract_text
-from lvtest.rubric import Rubric, load_rubric
+from lvtest.rubric import TRACK_ALIASES, Rubric, available_tracks, load_rubric, resolve_lang
 from lvtest.session import list_sessions, load_session, new_session_id, save_session
 from lvtest.grading import ungradable_grade, validate_grade
 from lvtest.models import Grade, Thread, Turn
@@ -20,6 +20,7 @@ from lvtest.scoring import MAX_QUESTIONS, AxisStats, compute_all, compute_overal
 from lvtest.selector import choose_next
 
 RESUME_WARN_CHARS = 8000
+INTRO_PATH = "(self-introduction)"  # 이력서 파일 없이 텍스트로 시작한 세션의 resume.path
 
 
 def _now(now: datetime | None) -> datetime:
@@ -40,19 +41,36 @@ def _require_state(session: Session, *allowed: str) -> None:
         )
 
 
+def _rubric(session: Session) -> Rubric:
+    return load_rubric(session.track, session.lang)
+
+
 def _axes_payload(rubric: Rubric) -> list[dict]:
     return [{"key": a.key, "name": a.name, "description": a.description} for a in rubric.axes]
 
 
 def start(
-    resume_path: str,
-    track: str = "backend",
+    resume_path: str | None = None,
+    track: str | None = None,
     now: datetime | None = None,
     session_id: str | None = None,
+    lang: str | None = None,
+    text: str | None = None,
 ) -> dict:
-    rubric = load_rubric(track)
-    path = Path(resume_path).expanduser()
-    text = extract_text(path)
+    lang = resolve_lang(lang)
+    rubric = load_rubric(track, lang)
+    track = rubric.track  # 별칭('be', 'infra', ...)을 세션에는 정규화된 이름으로 남긴다
+    has_text = text is not None and bool(text.strip())
+    if bool(resume_path) == has_text:
+        raise LvtestError(
+            "invalid_input",
+            "pass exactly one of: a resume file path, or --text with a self-introduction (--text - for stdin)",
+        )
+    if has_text:
+        source, path_str, text = "text", INTRO_PATH, text.strip()
+    else:
+        path = Path(resume_path).expanduser()
+        source, path_str, text = "file", str(path), extract_text(path)
     sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     warnings: list[str] = []
@@ -62,23 +80,28 @@ def start(
     past = list_sessions()
     for s in past:
         if s.finished is None and s.resume.sha256 == sha and s.id != session_id:
-            warnings.append(f"unfinished session '{s.id}' exists for this resume; `lvtest status {s.id}` to continue it")
-    avoid = [q for s in past if s.finished for q in s.all_questions()]
+            warnings.append(
+                f"unfinished {s.track} session '{s.id}' exists for this resume; `lvtest status {s.id}` to continue it"
+            )
+    avoid = [q for s in past if s.finished and s.track == track for q in s.all_questions()]
 
     ts = _now(now)
     session = Session(
         id=session_id or new_session_id(ts),
         created_at=ts.isoformat(timespec="seconds"),
         track=track,
+        lang=lang,
         rubric_version=rubric.version,
-        resume=ResumeInfo(path=str(path), sha256=sha, text=text, chars=len(text)),
+        resume=ResumeInfo(path=path_str, sha256=sha, text=text, chars=len(text), source=source),
         avoid_questions=avoid,
     )
     save_session(session)
     return {
         "session_id": session.id,
         "track": track,
+        "lang": lang,
         "rubric_version": rubric.version,
+        "resume_source": source,
         "resume_text": text,
         "resume_chars": len(text),
         "warnings": warnings,
@@ -90,7 +113,7 @@ def start(
 def profile(session_id: str, data: dict) -> dict:
     session = load_session(session_id)
     _require_state(session, "need_profile")
-    rubric = load_rubric(session.track)
+    rubric = _rubric(session)
     if not isinstance(data, dict):
         raise LvtestError("invalid_profile", "profile must be a JSON object", fields={"_": "not an object"})
     fields: dict[str, str] = {k: "missing" for k in rubric.axis_keys if k not in data}
@@ -133,7 +156,7 @@ def _ended(session: Session, stats: dict[str, AxisStats], rubric: Rubric) -> str
 def next_question(session_id: str) -> dict:
     session = load_session(session_id)
     _require_state(session, "need_question", "need_finish")
-    rubric = load_rubric(session.track)
+    rubric = _rubric(session)
     stats = compute_all(session, rubric)
     reason = session.end_reason if session.state == "need_finish" else _ended(session, stats, rubric)
     if reason:
@@ -180,7 +203,7 @@ def ask(session_id: str, question: str, now: datetime | None = None) -> dict:
     _require_state(session, "need_question")
     if not question or not question.strip():
         raise LvtestError("invalid_question", "question text is empty")
-    rubric = load_rubric(session.track)
+    rubric = _rubric(session)
     stats = compute_all(session, rubric)
     if _ended(session, stats, rubric):
         raise LvtestError("no_question", "interview should finish; run `lvtest finish`")
@@ -207,8 +230,9 @@ def _pending(session: Session) -> tuple[Thread, Turn]:
     return thread, thread.turns[-1]
 
 
-def _record_grade(session: Session, rubric: Rubric, thread: Thread, turn: Turn, g: Grade) -> dict:
+def _record_grade(session: Session, rubric: Rubric, thread: Thread, turn: Turn, g: Grade, answer: str = "") -> dict:
     turn.grade = g
+    turn.answer = answer
     pass_level = rubric.stages[turn.stage].pass_level
     passed = g.answer_kind == "answered" and g.level_evidence >= pass_level
     if passed and thread.stage < 4:
@@ -237,33 +261,34 @@ def _record_grade(session: Session, rubric: Rubric, thread: Thread, turn: Turn, 
 def grade(session_id: str, raw: dict) -> dict:
     session = load_session(session_id)
     _require_state(session, "awaiting_answer")
-    rubric = load_rubric(session.track)
+    rubric = _rubric(session)
     thread, turn = _pending(session)
     g = validate_grade(raw, thread.axis, rubric.stages[turn.stage].pass_level)
-    return _record_grade(session, rubric, thread, turn, g)
+    answer = raw.get("answer")
+    return _record_grade(session, rubric, thread, turn, g, answer.strip() if isinstance(answer, str) else "")
 
 
 def grade_ungradable(session_id: str) -> dict:
     session = load_session(session_id)
     _require_state(session, "awaiting_answer")
-    rubric = load_rubric(session.track)
+    rubric = _rubric(session)
     thread, turn = _pending(session)
     g = ungradable_grade(thread.axis, rubric.stages[turn.stage].pass_level)
     return _record_grade(session, rubric, thread, turn, g)
 
 
 _NEXT_ACTION = {
-    "need_profile": "resume_text를 읽고 7축 프로파일 JSON을 만들어 `lvtest profile <id> --json -` 로 저장하라",
-    "need_question": "`lvtest next <id>` 를 실행하고 질문 하나를 작성해 채팅에 출력한 뒤 `lvtest ask <id> --question ...` 로 기록하라",
-    "awaiting_answer": "사용자가 last_question 에 답하길 기다렸다가 채점 JSON을 만들어 `lvtest grade <id> --json -` 로 기록하라",
-    "need_finish": "`lvtest finish <id>` 를 실행해 리포트를 만들고, 총평을 써서 `lvtest finish <id> --summary ...` 로 다시 호출하라",
-    "finished": "인터뷰가 끝났다. report_path 의 리포트를 요약해 보여 주라",
+    "need_profile": "read resume_text, build the 7-axis profile JSON and store it with `lvtest profile <id> --json -`",
+    "need_question": "run `lvtest next <id>`, write one question, show it in the chat, then record it with `lvtest ask <id> --question -`",
+    "awaiting_answer": "wait for the user to answer last_question, then build the grade JSON and record it with `lvtest grade <id> --json -`",
+    "need_finish": "run `lvtest finish <id>` to write the report, then write the summary and call `lvtest finish <id> --summary ...` again",
+    "finished": "the interview is over; summarize the report at report_path for the user",
 }
 
 
 def status(session_id: str) -> dict:
     session = load_session(session_id)
-    rubric = load_rubric(session.track)
+    rubric = _rubric(session)
     stats = compute_all(session, rubric)
     last = session.last_turn()
     last_axis = None
@@ -271,6 +296,8 @@ def status(session_id: str) -> dict:
         last_axis = next(t.axis for t in session.threads if last in t.turns)
     out = {
         "state": session.state,
+        "track": session.track,
+        "lang": session.lang,
         "next_action": _NEXT_ACTION[session.state],
         "last_question": last.question if last else None,
         "last_question_axis": last_axis,
@@ -301,7 +328,7 @@ def finish(session_id: str, reason: str | None = None, summary: str | None = Non
     _require_state(session, "need_question", "awaiting_answer", "need_finish", "finished")
     if reason is not None and reason not in _END_REASONS:
         raise LvtestError("invalid_reason", f"reason must be one of {list(_END_REASONS)}", reason=reason)
-    rubric = load_rubric(session.track)
+    rubric = _rubric(session)
     if session.state != "finished":
         session.end_reason = reason or session.end_reason or "user_stop"
         session.finished = _stamp(now)
@@ -336,6 +363,155 @@ def finish(session_id: str, reason: str | None = None, summary: str | None = Non
         },
         "comparison": comparison,
     }
+
+
+# ---------- 채점 일관성 감사 ----------
+
+def _answered_turns(session: Session) -> list[tuple[Thread, Turn]]:
+    pairs = [
+        (t, turn) for t in session.threads for turn in t.turns
+        if turn.grade is not None and turn.grade.answer_kind == "answered"
+    ]
+    return sorted(pairs, key=lambda p: p[1].question_no)
+
+
+def transcript(session_id: str) -> dict:
+    """다시 채점할 수 있도록 문답만 돌려준다. 원래 채점 값은 일부러 뺀다(블라인드)."""
+    session = load_session(session_id)
+    rubric = _rubric(session)
+    turns = []
+    for thread, turn in _answered_turns(session):
+        axis = rubric.axis(thread.axis)
+        full = turn.answer.strip()
+        turns.append({
+            "question_no": turn.question_no,
+            "axis": axis.key,
+            "axis_name": axis.name,
+            "stage": turn.stage,
+            "stage_goal": rubric.stages[turn.stage].goal,
+            "pass_level": rubric.stages[turn.stage].pass_level,
+            "anchors": {str(level): anchors for level, anchors in sorted(axis.levels.items())},
+            "question": turn.question,
+            "answer": full or turn.grade.quote,
+            "answer_source": "full" if full else "quote",
+        })
+    skipped = sorted(
+        (
+            {"question_no": turn.question_no, "answer_kind": turn.grade.answer_kind}
+            for t in session.threads for turn in t.turns
+            if turn.grade is not None and turn.grade.answer_kind != "answered"
+        ),
+        key=lambda d: d["question_no"],
+    )
+    return {"session_id": session.id, "track": session.track, "lang": session.lang, "turns": turns, "skipped": skipped}
+
+
+def _overall_payload(overall) -> dict:
+    return {"score": overall.score, "level": overall.level}
+
+
+def audit(session_id: str, data: dict) -> dict:
+    """같은 답변을 다시 채점한 값(data.grades)을 원래 채점과 비교한다. 세션은 바꾸지 않는다."""
+    session = load_session(session_id)
+    rubric = _rubric(session)
+    answered = {turn.question_no: turn for _, turn in _answered_turns(session)}
+    grades = data.get("grades") if isinstance(data, dict) else None
+    if not isinstance(grades, list) or not grades:
+        raise LvtestError(
+            "invalid_audit",
+            'pass {"grades": [{"question_no", "level_evidence", "strength"}, ...]} with at least one item',
+            fields={"grades": "non-empty list required"},
+        )
+    fields: dict[str, str] = {}
+    regrades: dict[int, tuple[int, float]] = {}
+    for i, item in enumerate(grades):
+        if not isinstance(item, dict):
+            fields[f"grades[{i}]"] = "must be an object"
+            continue
+        no, level, strength = item.get("question_no"), item.get("level_evidence"), item.get("strength")
+        if not isinstance(no, int) or isinstance(no, bool) or no not in answered:
+            fields[f"grades[{i}].question_no"] = f"must be one of the answered turns {sorted(answered)}"
+        elif no in regrades:
+            fields[f"grades[{i}].question_no"] = "duplicate"
+        if not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= 5:
+            fields[f"grades[{i}].level_evidence"] = "integer 1..5"
+        if not isinstance(strength, (int, float)) or isinstance(strength, bool) or not 0 <= strength <= 1:
+            fields[f"grades[{i}].strength"] = "number 0..1"
+        if not any(k.startswith(f"grades[{i}]") for k in fields):
+            regrades[no] = (level, float(strength))
+    if fields:
+        raise LvtestError("invalid_audit", "audit validation failed; fix the listed fields and retry", fields=fields)
+
+    before = compute_all(session, rubric)
+    shadow = session.model_copy(deep=True)
+    items = []
+    for thread in shadow.threads:
+        for turn in thread.turns:
+            if turn.question_no not in regrades:
+                continue
+            level, strength = regrades[turn.question_no]
+            pass_level = rubric.stages[turn.stage].pass_level
+            old = turn.grade
+            items.append({
+                "question_no": turn.question_no,
+                "axis": thread.axis,
+                "stage": turn.stage,
+                "pass_level": pass_level,
+                "original": {"level_evidence": old.level_evidence, "strength": old.strength},
+                "regraded": {"level_evidence": level, "strength": strength},
+                "level_diff": level - old.level_evidence,
+                "strength_diff": round(strength - old.strength, 2),
+                "pass_flipped": (old.level_evidence >= pass_level) != (level >= pass_level),
+            })
+            turn.grade = old.model_copy(update={"level_evidence": level, "strength": strength})
+    items.sort(key=lambda d: d["question_no"])
+    after = compute_all(shadow, rubric)
+    o_before, o_after = compute_overall(before), compute_overall(after)
+
+    n = len(items)
+    axes = {}
+    for k in rubric.axis_keys:
+        a, b = before[k].score, after[k].score
+        axes[k] = {
+            "original": None if a is None else round(a, 2),
+            "regraded": None if b is None else round(b, 2),
+            "delta": None if a is None or b is None else round(b - a, 2),
+        }
+    delta = None if o_before.score is None or o_after.score is None else round(o_after.score - o_before.score, 2)
+    return {
+        "session_id": session.id,
+        "agreement": {
+            "compared": n,
+            "exact_level_rate": round(sum(1 for i in items if i["level_diff"] == 0) / n, 2),
+            "within_one_rate": round(sum(1 for i in items if abs(i["level_diff"]) <= 1) / n, 2),
+            "mean_abs_level_diff": round(sum(abs(i["level_diff"]) for i in items) / n, 2),
+            "mean_abs_strength_diff": round(sum(abs(i["strength_diff"]) for i in items) / n, 2),
+            "stage_pass_flips": sum(1 for i in items if i["pass_flipped"]),
+        },
+        "overall": {
+            "original": _overall_payload(o_before),
+            "regraded": _overall_payload(o_after),
+            "score_delta": delta,
+            "level_stable": o_before.level == o_after.level,
+        },
+        "axes": axes,
+        "items": items,
+        "missing": sorted(set(answered) - set(regrades)),
+    }
+
+
+def tracks() -> dict:
+    out = []
+    for name in available_tracks():
+        rubric = load_rubric(name)
+        out.append({
+            "track": name,
+            "label": rubric.label,
+            "aliases": sorted(a for a, canonical in TRACK_ALIASES.items() if canonical == name),
+            "rubric_version": rubric.version,
+            "axes": _axes_payload(rubric),
+        })
+    return {"tracks": out}
 
 
 def history() -> dict:
