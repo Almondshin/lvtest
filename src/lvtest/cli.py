@@ -7,7 +7,7 @@ from lvtest import __version__, engine
 from lvtest.errors import LvtestError
 from lvtest.rubric import DEFAULT_LANG, DEFAULT_TRACK, LANGS, available_tracks, track_aliases
 
-app = typer.Typer(add_completion=False, help="Resume-based developer level test engine (backend built in; more tracks via rubric packs)")
+app = typer.Typer(add_completion=False, help="Resume-based developer level test engine (backend / frontend / devops / data)")
 
 
 def _emit(obj) -> None:

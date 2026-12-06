@@ -14,16 +14,14 @@ It is a **self-assessment tool**: use it to find out where you stand and what to
 
 ## Tracks
 
-One session covers one track. Each track has its own seven axes.
+One session covers one track. Each track has its own seven axes. All four tracks are built in, in English and Korean.
 
-| Track | Aliases | Included | Axes |
-|---|---|---|---|
-| `backend` | `be`, `server` | built in (free) | API & service design · data modeling, databases & transactions · concurrency, performance & caching · architecture & trade-offs · testing & quality · operations, deployment & observability · security & authentication |
-| `frontend` | `fe`, `front`, `web` | add-on | component & UI design · state management & data fetching · rendering & performance · architecture & build · testing & quality · accessibility, UX & compatibility · delivery, observability & security |
-| `devops` | `ops`, `infra`, `sre` | add-on | IaC & provisioning · CI/CD & release · containers & orchestration · observability & incident response · reliability, scaling & capacity · network & infrastructure · security, secrets & compliance |
-| `data` | `de`, `dataeng`, `data-engineering` | add-on | data modeling & warehousing · batch pipelines & orchestration · streaming & real-time processing · distributed processing, performance & cost · data quality & testing · platform operations & observability · governance & security |
-
-This repository contains the engine and the backend track. The add-on tracks are rubric packs distributed separately; see [Add-on tracks](#add-on-tracks).
+| Track | Aliases | Axes |
+|---|---|---|
+| `backend` | `be`, `server` | API & service design · data modeling, databases & transactions · concurrency, performance & caching · architecture & trade-offs · testing & quality · operations, deployment & observability · security & authentication |
+| `frontend` | `fe`, `front`, `web` | component & UI design · state management & data fetching · rendering & performance · architecture & build · testing & quality · accessibility, UX & compatibility · delivery, observability & security |
+| `devops` | `ops`, `infra`, `sre` | IaC & provisioning · CI/CD & release · containers & orchestration · observability & incident response · reliability, scaling & capacity · network & infrastructure · security, secrets & compliance |
+| `data` | `de`, `dataeng`, `data-engineering` | data modeling & warehousing · batch pipelines & orchestration · streaming & real-time processing · distributed processing, performance & cost · data quality & testing · platform operations & observability · governance & security |
 
 ## Requirements
 
@@ -50,7 +48,15 @@ claude --plugin-dir ~/dev/lvtest
 
 ### MCP server
 
-The same engine is available as a local MCP server (stdio), for Claude Desktop, Claude Code, Cursor and other MCP clients. It runs on your machine; nothing is sent to a server of ours.
+The same engine runs as a local MCP server (stdio) for Claude Desktop, Claude Code, Cursor and other MCP clients. It runs on your machine; your resume and answers are not sent to any server of ours. The only requirement is [uv](https://docs.astral.sh/uv/); `uvx` fetches the server straight from this repository.
+
+**Claude Code**
+
+```bash
+claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvtest-mcp
+```
+
+**Claude Desktop, Cursor and other clients** — add this to the client's MCP configuration (for Claude Desktop: Settings → Developer → Edit Config, then restart the app):
 
 ```json
 {
@@ -63,25 +69,36 @@ The same engine is available as a local MCP server (stdio), for Claude Desktop, 
 }
 ```
 
-In Claude Code:
-
-```bash
-claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvtest-mcp
-```
-
-uvx fetches and runs the server straight from this repository; there is nothing else to install.
-
-Then ask for it in plain words — "run a level test on ~/Documents/resume.pdf", "level test, backend, in English, no resume" — or pick the `lvtest` prompt if your client lists prompts. The server exposes 14 tools (`lvtest_start`, `lvtest_next`, `lvtest_grade`, `lvtest_finish`, `lvtest_audit`, …) and the model follows the procedure returned by `lvtest_guide`.
+If the client cannot find `uvx`, put its full path in `command` (`which uvx` prints it).
 
 ## Usage
 
-Inside Claude Code, with the plugin:
+### Over MCP
+
+Ask in plain words. Name the track and the language if you want something other than backend in the language you are writing in:
+
+| You say | What runs |
+|---|---|
+| "Run a level test on /Users/me/Documents/resume.pdf" | backend, your language |
+| "Frontend level test with /Users/me/resume.pdf" | frontend |
+| "DevOps level test in English, resume at /Users/me/resume.pdf" | devops, English |
+| "Data engineering level test, I don't have a resume file" | data; you describe your experience instead |
+| "Audit the grading of my last level test" | grading consistency audit |
+| "Show my level test history" | past sessions |
+
+Give the resume as a full path: the server reads the file from your disk. If your client lists MCP prompts, the `lvtest` prompt does the same with `track`, `lang` and `resume_path` arguments.
+
+The server exposes 14 tools. The model reads the procedure from `lvtest_guide` and then drives the interview with `lvtest_start`, `lvtest_profile`, `lvtest_next`, `lvtest_ask`, `lvtest_grade` and `lvtest_finish`; `lvtest_report` returns the full report, `lvtest_transcript` and `lvtest_audit` run the audit, and `lvtest_tracks`, `lvtest_status`, `lvtest_history` and `lvtest_sessions` are for looking things up. Your client will ask you to approve the tools on first use.
+
+### As a Claude Code plugin
 
 ```
 /lvtest ~/Documents/resume.pdf            # backend (default)
-/lvtest be en ~/Documents/resume.pdf      # force English (or `ko` for Korean)
+/lvtest fe ~/Documents/resume.pdf         # frontend
+/lvtest devops ~/Documents/resume.pdf     # DevOps / infrastructure
+/lvtest data ~/Documents/resume.pdf       # data engineering
+/lvtest devops en ~/Documents/resume.pdf  # force English (or `ko` for Korean)
 /lvtest be                                # no resume file: describe your experience instead
-/lvtest devops ~/Documents/resume.pdf     # an add-on track, once its pack is installed
 /lvtest audit                             # measure grading consistency of the latest session
 ```
 
@@ -126,20 +143,18 @@ The interview ends when every axis reaches confidence 0.7, or at 25 questions, o
 
 Grading is the one step an LLM performs, so lvtest can measure how stable it is. `/lvtest audit` re-grades every answer of a finished session without seeing the original grades, and `lvtest audit` compares the two: exact-agreement rate, within-one-level rate, mean level difference, how many pass/fail decisions flipped, and whether the overall level stayed the same. The audit never modifies the session.
 
-## Add-on tracks
+## Custom tracks
 
-A track is a pair of rubric files: `<track>.yaml` (Korean) and `en/<track>.yaml` (English). lvtest loads the built-in tracks from the plugin and any extra tracks from `~/.lvtest/rubrics/` (`$LVTEST_HOME/rubrics/`):
+A track is a pair of rubric files: `<track>.yaml` (Korean) and `en/<track>.yaml` (English). Besides the built-in tracks, lvtest loads any track you put in `~/.lvtest/rubrics/` (`$LVTEST_HOME/rubrics/`):
 
 ```
 ~/.lvtest/rubrics/
-├── devops.yaml
+├── mobile.yaml
 └── en/
-    └── devops.yaml
+    └── mobile.yaml
 ```
 
-Copy a pack there and the track appears in `lvtest tracks` and works with `/lvtest <track>`. Nothing else needs to change, and updating the plugin does not touch this folder. A pack cannot replace a built-in track.
-
-You can also write your own track this way; see [Development](#development).
+The track then appears in `lvtest tracks` and works with `/lvtest mobile` and over MCP. Updating lvtest does not touch this folder, and a custom track cannot replace a built-in one. See [Development](#development) for the file format.
 
 ## Privacy
 
@@ -159,9 +174,9 @@ The built-in rubrics live in `src/lvtest/rubric/<track>.yaml` (Korean, the sourc
 
 To write a track:
 
-1. Copy `backend.yaml` and its English translation, and rewrite them with exactly seven axes. Both files must have the same axis keys.
+1. Copy `backend.yaml` and its English translation from `src/lvtest/rubric/`, and rewrite them with exactly seven axes. Both files must have the same axis keys.
 2. Set `track` to the file name and list the short names in `aliases`.
-3. Put the files in `~/.lvtest/rubrics/` (a personal or add-on track) or in `src/lvtest/rubric/` (a built-in track).
+3. Put the files in `~/.lvtest/rubrics/` (a personal track) or in `src/lvtest/rubric/` (a built-in track).
 
 The tests check that every built-in track loads in every language and that the translations have the same structure.
 

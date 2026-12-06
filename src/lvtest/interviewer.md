@@ -6,10 +6,10 @@ Every tool returns one JSON object. If it has an `error` key the call failed; ha
 
 ## 0. Preparation
 
-- **Track**: `backend` is built in and is the default. Other tracks (for example `frontend`, `devops`, `data`) exist only if their rubric pack is installed. `lvtest_tracks` lists the installed tracks, their aliases and their axes. One session covers one track.
+- **Track**: `backend` (default; aliases `be`, `server`), `frontend` (`fe`, `front`, `web`), `devops` (`ops`, `infra`, `sre`) or `data` (`de`, `dataeng`, `data-engineering`). `lvtest_tracks` lists the tracks with their axes, including any custom track the user installed. One session covers one track.
 - **Language**: `ko` or `en`. If the user did not choose, use the language they are writing in: Korean → `ko`, anything else → `en`. The session language decides the language of everything the user sees: questions, short replies, the summary and the report. When it is `ko`, use polite Korean (존댓말).
 - **Resume**: a file path (pdf, docx, md, txt) or no file at all.
-- Do not ask which track to use; start right away. One exception: if the track is the default and the `resume_text` returned by `lvtest_start` is clearly a resume for another track, and `lvtest_tracks` shows that track is installed, ask once whether to switch, and if the user agrees start a new session on that track.
+- Do not ask which track to use; start right away. One exception: if the track is the default and the `resume_text` returned by `lvtest_start` is clearly a resume for another track,, ask once whether to switch, and if the user agrees start a new session on that track.
 
 ## 1. Start
 
@@ -123,7 +123,7 @@ The audit never changes the session or the report.
 | `invalid_rubric` | A rubric file is damaged. Suggest reinstalling lvtest and stop. |
 | `no_question` | The interview is over. Call `lvtest_finish`. |
 | `session_not_found` / `session_corrupt` | Check `lvtest_sessions` or `lvtest_history` and ask the user to choose. |
-| `unknown_track` | That track is not installed. Tell the user which tracks are installed (`error.available`) and that add-on tracks are rubric packs copied into `error.pack_dir`. Do not improvise a rubric for a missing track. |
+| `unknown_track` | No such track. `error.available` lists the valid ones. Do not improvise a rubric for a missing track. |
 | `unknown_lang` | Not available. `error.available` lists the valid values. |
 
 ## Do not

@@ -48,7 +48,7 @@ def builtin_rubric_dir() -> Path:
 
 
 def pack_rubric_dir() -> Path:
-    """추가 트랙(루브릭 팩)을 두는 곳. 내장 디렉터리와 같은 구조다: <track>.yaml, <lang>/<track>.yaml"""
+    """사용자가 직접 만든 트랙을 두는 곳. 내장 디렉터리와 같은 구조다: <track>.yaml, <lang>/<track>.yaml"""
     return lvtest_home() / "rubrics"
 
 
@@ -100,8 +100,8 @@ def resolve_track(track: str | None) -> str:
     if key not in aliases:
         raise LvtestError(
             "unknown_track",
-            f"track '{track}' is not installed; installed tracks: {available_tracks()} "
-            f"(aliases: {sorted(aliases)}). Additional tracks are rubric packs placed in {pack_rubric_dir()}",
+            f"unknown track '{track}'; use one of {available_tracks()} (aliases: {sorted(aliases)}). "
+            f"Custom tracks are rubric files placed in {pack_rubric_dir()}",
             track=track,
             available=available_tracks(),
             pack_dir=str(pack_rubric_dir()),

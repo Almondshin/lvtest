@@ -50,7 +50,7 @@ def test_guide_only_mentions_tools_that_exist(server):
 
 def test_tracks_tool_matches_the_engine(server):
     out = call(server, "lvtest_tracks")
-    assert [t["track"] for t in out["tracks"]] == ["backend"]
+    assert [t["track"] for t in out["tracks"]] == ["backend", "data", "devops", "frontend"]
 
 
 def test_full_interview_turn_through_tools(server):
@@ -79,6 +79,23 @@ def test_full_interview_turn_through_tools(server):
     assert turns[0]["answer"] == "동시 주문이 몰려서 썼습니다." and "level_evidence" not in turns[0]
     audit = call(server, "lvtest_audit", session_id=sid, grades=[{"question_no": 1, "level_evidence": 3, "strength": 0.8}])
     assert audit["agreement"]["exact_level_rate"] == 1.0
+
+
+@pytest.mark.parametrize("track", ["backend", "frontend", "devops", "data", "fe", "sre", "de"])
+@pytest.mark.parametrize("lang", ["ko", "en"])
+def test_every_track_runs_over_mcp_in_both_languages(server, track, lang):
+    started = call(server, "lvtest_start", text=INTRO, track=track, lang=lang)
+    sid, keys = started["session_id"], [a["key"] for a in started["axes"]]
+    assert len(keys) == 7 and started["lang"] == lang
+    profile = {k: {"relevance": 0.5, "hooks": ["hook"]} for k in keys}
+    assert call(server, "lvtest_profile", session_id=sid, profile=profile)["ok"] is True
+    nxt = call(server, "lvtest_next", session_id=sid)
+    assert nxt["axis"] in keys and all(nxt["anchors"][str(level)] for level in range(1, 6))
+    call(server, "lvtest_ask", session_id=sid, question="question")
+    graded = call(server, "lvtest_grade", session_id=sid, grade={
+        "axis": nxt["axis"], "level_evidence": 3, "strength": 0.8, "quote": "q", "answer": "a",
+    })
+    assert graded["ok"] is True
 
 
 def test_ungradable_answer(server):

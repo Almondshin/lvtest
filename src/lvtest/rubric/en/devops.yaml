@@ -1,0 +1,113 @@
+version: "1"
+track: devops
+label: DevOps
+levels:
+  1: Entry
+  2: Junior
+  3: Mid
+  4: Senior
+  5: Staff
+stages:
+  1: {goal: "Experience check — what exactly did you do, and how", pass_level: 2}
+  2: {goal: "Rationale — why did you make that choice, and what were the alternatives", pass_level: 3}
+  3: {goal: "Trade-offs and limits — what are the downsides of that choice, and under what conditions does it break", pass_level: 4}
+  4: {goal: "Deep dive — what would you do at 10x scale, during a region outage, or under regulatory constraints", pass_level: 5}
+axes:
+  iac_provisioning:
+    name: IaC & Provisioning
+    description: Managing infrastructure as code, state management, modularization, drift, change safeguards
+    levels:
+      1: ["Creates resources by clicking through the console", "Leaves no record of infrastructure changes anywhere"]
+      2: ["Has modified IaC code written by someone else and applied it", "Separates variables per environment but pays no attention to state file management"]
+      3: ["Configures remote state storage and locking and can explain why they are needed", "Uses modules to reduce duplication across environments and treats plan output as something to be reviewed", "Has detected drift caused by manual changes and brought it back in line through code"]
+      4: ["Has brought existing manually created resources under code management and migrated them with zero downtime", "Has split state and dependency boundaries to reduce the blast radius of a single mistake", "Has built a system of policy and review gates that blocks changes which would trigger resource recreation or deletion"]
+      5: ["Has built organization-standard modules and a provisioning pipeline that multiple teams use", "Has designed the ownership model and change procedures for multi-account, multi-region infrastructure"]
+    probes:
+      1: "Quote the resume's mention of IaC/provisioning, and have the candidate pin down the scope they personally wrote and applied and which resources were involved"
+      2: "Have the candidate compare against alternatives to explain why they chose that tool, module structure, and state storage approach"
+      3: "Ask what actually happened when someone made a manual fix in the console or an apply failed partway through, and probe the gaps in that setup"
+      4: "Have the candidate redesign the code structure and change permissions for a scenario where multiple teams are concurrently changing 10 accounts across 3 regions"
+  cicd_delivery:
+    name: CI/CD & Release
+    description: Pipeline design, deployment strategies, rollback, artifact promotion, delivery metrics
+    levels:
+      1: ["Builds and deploys manually from a local machine", "Has never built a pipeline"]
+      2: ["Has added jobs to an existing pipeline and fixed failures in it", "Knows how to separate build, test, and deploy stages"]
+      3: ["Chooses a deployment strategy such as blue-green or canary to fit the situation and has a rollback procedure in place", "Has made artifacts immutable and designed a promotion flow across environments", "Has classified pipeline failures by cause and defined criteria for retrying versus blocking"]
+      4: ["Has measured and improved deployment frequency, lead time, and change failure rate", "Has isolated pipeline credentials using short-lived tokens and least privilege", "Has designed the ordering and compatibility of DB migrations and application deployments and run them with zero downtime"]
+      5: ["Has built an organization-wide deployment platform or standard pipeline and gotten teams to adopt it", "Has designed a release policy covering approvals, auditing, and deployment freezes, and satisfied regulatory requirements"]
+    probes:
+      1: "Quote the resume's mention of CI/CD or deployment automation, and have the candidate pin down which pipeline stages they personally built"
+      2: "Have the candidate justify why they chose that deployment strategy and pipeline structure by comparing it with other approaches"
+      3: "Ask about a real situation where a deployment failed partway through or had to be rolled back, and dig into what happened to data and traffic at that point"
+      4: "Have the candidate rework the release strategy for a scenario with dozens of deployments a day, services that depend on one another, and a migration that cannot be rolled back"
+  container_orchestration:
+    name: Containers & Orchestration
+    description: Image builds, scheduling, resource requests and limits, rollouts, cluster operations
+    levels:
+      1: ["Copies Dockerfiles from examples", "Cannot explain the difference between a container and a virtual machine"]
+      2: ["Has built an image, pushed it to a registry, and deployed it", "Knows how to check pod and service status with commands"]
+      3: ["Sets resource requests and limits on a reasoned basis and has diagnosed OOM kills or CPU throttling", "Can explain how readiness and liveness probes and rolling updates actually behave", "Chooses base images and layer structure on the basis of size and security"]
+      4: ["Has diagnosed deployments stalled by node drains, disruption budgets, or placement rules and resolved them through design", "Understands the interaction between the pod autoscaler and the node autoscaler and has tuned it", "Has planned and executed a cluster version upgrade with zero downtime"]
+      5: ["Has designed multi-cluster, multi-tenant architecture and isolation policies", "Has reduced cognitive load on development teams by abstracting through an internal platform or operators"]
+    probes:
+      1: "Quote the resume's mention of containers/Kubernetes, and have the candidate pin down the manifests they personally wrote or the scope of the clusters they operated"
+      2: "Ask why they set those resource values, probe settings, and deployment method the way they did, including the rationale and alternatives"
+      3: "Ask how they actually narrowed down the cause when a pod kept restarting or a deployment stalled mid-rollout"
+      4: "Have the candidate redesign the operating model for a scenario where hundreds of nodes and several teams share one cluster and upgrades must happen every quarter"
+  observability_incident:
+    name: Observability & Incident Response
+    description: Logs, metrics, and traces, alert design, on-call, SLOs, postmortems
+    levels:
+      1: ["Skims logs by eye when something goes wrong", "Does not know what to look at"]
+      2: ["Builds dashboards and watches basic metrics such as CPU, memory, and error rate", "Has set up alerts"]
+      3: ["Has found the root cause of an incident by narrowing down from metrics to logs and traces", "Distinguishes symptom-based alerts from cause-based alerts and has reduced noise", "Decides what to collect with cardinality, retention period, and cost in mind"]
+      4: ["Has defined SLIs and SLOs and used the error budget in real operational decisions", "Has led incident retrospectives and turned recurrence prevention into automation and system changes", "Has introduced distributed tracing and identified the cause of latency between services"]
+      5: ["Has designed organization-wide observability standards and platform, including managing its cost", "Has served as incident commander for large-scale incidents and improved the on-call and escalation structure"]
+    probes:
+      1: "Quote the resume's mention of monitoring/alerting/incident response, and have the candidate pin down the metrics they personally set up and the incidents they responded to"
+      2: "Have the candidate justify why they chose those metrics and alert thresholds by comparing them with other criteria"
+      3: "Ask what they actually looked at, and in what order, when an alert came in the middle of the night, and whether there were any incidents where no alert fired"
+      4: "Have the candidate redesign the observability setup and on-call structure for a scenario with 50 services, multiple regions, and a 99.9% availability target"
+  reliability_scaling:
+    name: Reliability, Scaling & Capacity
+    description: Availability design, autoscaling, handling load, backup and disaster recovery, capacity and cost
+    levels:
+      1: ["Runs a single instance and restarts it when it dies", "Has never thought about availability or scaling"]
+      2: ["Has configured an autoscaling group and a load balancer", "Knows that backups are running"]
+      3: ["Has identified single points of failure and eliminated them with multiple availability zones and multiple instances", "Has measured limits through load testing and defined scaling criteria in terms of metrics and thresholds", "Has actually restored from a backup and verified the recovery time and recovery point objectives"]
+      4: ["Has cut off failure propagation by designing health checks, timeouts, retries, and circuit breaking at each layer", "Has designed recovery scenarios that assume a region outage and validated them through drills", "Has decided instance types and purchasing options by weighing capacity planning and cost together"]
+      5: ["Has defined the organization's availability targets and architectural principles and seen them through to adoption", "Has built a system that verifies reliability by deliberately injecting failures"]
+    probes:
+      1: "Quote the resume's mention of availability/scaling/outages, and have the candidate pin down the scope of the redundancy or scaling they personally set up"
+      2: "Have the candidate compare against alternatives to explain why they chose those scaling criteria, that level of redundancy, and that backup interval"
+      3: "Ask what actually happened when traffic suddenly surged or instances died all at once, and where scaling failed to keep up"
+      4: "Have the candidate redo the availability and recovery design for a scenario where an entire region goes down and the recovery objective is 30 minutes"
+  network_infra:
+    name: Network & Infrastructure
+    description: VPCs, subnets, and routing, DNS, load balancers, TLS, traffic paths
+    levels:
+      1: ["Uses the network exactly as someone else set it up", "Cannot explain private versus public networks or the concept of a subnet"]
+      2: ["Has opened and closed security group or firewall rules", "Has added DNS records and attached certificates"]
+      3: ["Designs VPCs, subnets, routing, and outbound paths and can explain why they were divided that way", "Knows the difference between L4 and L7 load balancers and sets health check and timeout values on a reasoned basis", "Has decided where TLS is terminated and automated certificate renewal"]
+      4: ["Has designed and operated connectivity between on-premises and cloud", "Has diagnosed connection failures at the packet and connection level", "Has controlled traffic policy through an ingress layer or a service mesh"]
+      5: ["Has designed multi-account, multi-region network topology and addressing scheme as a standard", "Has aligned network boundaries and traffic policies with the organization's security requirements"]
+    probes:
+      1: "Quote the resume's mention of networking/VPC/load balancers, and have the candidate pin down the scope they personally designed or changed"
+      2: "Have the candidate compare against alternatives to explain why they divided the subnets that way and chose that load balancer and certificate setup"
+      3: "Ask where they started checking when connectivity failed on only one segment or dropped intermittently, and probe the gaps in that architecture"
+      4: "Have the candidate redesign the network for a scenario where several accounts and on-premises are connected over a private network and the address ranges overlap"
+  security_compliance:
+    name: Security, Secrets & Compliance
+    description: Permission design, secrets management, images and vulnerabilities, access control, audit readiness
+    levels:
+      1: ["Shares administrator privileges", "Keeps secrets in code or in chat messages"]
+      2: ["Has moved secrets out into environment variables or a secrets store", "Has divided permissions by role"]
+      3: ["Has designed permission policies on the principle of least privilege and reduced excessive permissions", "Can explain the flow of storing, injecting, and rotating secrets", "Has added image and dependency vulnerability scanning to the pipeline and defined blocking criteria"]
+      4: ["Has eliminated long-lived keys by using short-lived credentials", "Has kept audit logs and controlled the access paths to production servers", "Has translated regulatory or certification requirements into infrastructure controls and implemented them"]
+      5: ["Has designed the organization's cloud security baseline and guardrails as policy as code and made them stick", "Has designed the security incident response procedure and led drills and improvements"]
+    probes:
+      1: "Quote the resume's mention of permissions/secrets/security, or if there is none, pick one system they operated and have the candidate pin down how they managed deployment credentials and server access"
+      2: "Have the candidate compare against alternatives to explain why they chose that permission structure and secrets management approach"
+      3: "Ask what they actually did when a key was leaked, a departed employee's permissions were left in place, or a scan spat out a large number of vulnerabilities"
+      4: "Have the candidate redesign the permission and secrets setup for a scenario where they undergo external audits, every access must be logged, and the team uses multiple accounts"

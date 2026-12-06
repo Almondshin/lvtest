@@ -1,0 +1,113 @@
+version: "1"
+track: data
+label: Data Engineering
+levels:
+  1: Entry
+  2: Junior
+  3: Mid
+  4: Senior
+  5: Staff
+stages:
+  1: {goal: "Experience check — what exactly did you do, and how", pass_level: 2}
+  2: {goal: "Rationale — why did you make that choice, and what were the alternatives", pass_level: 3}
+  3: {goal: "Trade-offs and limits — what are the downsides of that choice, and under what conditions does it break", pass_level: 4}
+  4: {goal: "Deep dive — what would you do at 10x data volume, with late-arriving data, schema changes, or a reprocessing requirement", pass_level: 5}
+axes:
+  data_modeling:
+    name: Data Modeling & Warehousing
+    description: Dimensional modeling, partitioning, table formats, change history management, serving layers
+    levels:
+      1: ["Copies source tables as-is, piles them up and queries them", "Cannot explain what facts and dimensions are, or what the grain of a table is"]
+      2: ["Has built fact and dimension tables to fit a model someone else defined", "Uses date partitions but cannot explain why the table is split on that key"]
+      3: ["Decides the grain of a table first and chooses between a star schema and a wide table based on query patterns", "Identifies which dimensions need change history and chooses between overwriting and preserving history with reasons", "Has diagnosed and fixed full scans or double-counted aggregates caused by a badly chosen partition or sort key"]
+      4: ["Has designed the responsibilities and boundaries of the raw, cleansed and serving layers and controlled how far recomputation spreads between layers", "Has migrated the partition structure or format of a large table in active use without interrupting its consumers", "Has designed models that stay correct under late-arriving dimensions, grain changes and corrected data"]
+      5: ["Has created organization-wide modeling standards and core metric definitions so that multiple teams use the same numbers", "Has designed per-domain data ownership and a shared dimension scheme that reduced duplicate models across teams"]
+    probes:
+      1: "Quote the resume's mention of data models/warehouses/marts, and have the candidate pick one table they personally designed and explain its grain, keys and partitioning"
+      2: "Have the candidate compare against alternatives to explain why they chose that model shape (star schema, wide table, history management approach) and partition key"
+      3: "Ask how the model breaks when dimension values change retroactively, when it is joined to a table with a different grain, or when partitions become skewed to one side"
+      4: "Change the conditions to 10x data volume, frequent source schema changes, and a need to recompute three years of history, and have the candidate redesign the model and layers"
+  pipeline_orchestration:
+    name: Batch Pipelines & Orchestration
+    description: DAG design, idempotency, backfill, dependencies, retries, incremental loads
+    levels:
+      1: ["Runs scripts by hand or puts them on cron, and reruns them when they fail", "Cannot explain what happens to the data if the same job runs twice"]
+      2: ["Has added tasks to an existing DAG and retried failed runs", "Knows the difference between full and incremental loads but uses whatever incremental criterion someone else defined"]
+      3: ["Makes tasks idempotent and can explain why a rerun produces the same result", "Chooses the incremental criterion (watermark, modification timestamp, partition overwrite) to fit the source and has diagnosed missing or duplicated rows", "Sets upstream dependencies and retry and timeout rules separately for each cause of failure"]
+      4: ["Has designed pipelines assuming partial failure, duplicate runs and upstream delays, and has seen the design hold up in real incidents", "Has planned and executed large backfills while controlling production load and downstream impact", "Has migrated production pipelines with zero downtime by running old and new in parallel and comparing results"]
+      5: ["Has built an organization-wide pipeline framework or templates that multiple teams adopted", "Has designed cross-team pipeline dependencies, ownership and change procedures that reduced cascading failures"]
+    probes:
+      1: "Quote the resume's mention of batch/ETL/pipelines, and have the candidate pin down the inputs, outputs, schedule and task layout of a pipeline they personally built"
+      2: "Have the candidate compare against other approaches to justify why they chose that DAG structure, incremental criterion and retry policy"
+      3: "Ask what actually happened to the data when a task died partway through, when the same date was run twice, or when an upstream finished late"
+      4: "Change the conditions to hundreds of interdependent pipelines, sources that are corrected days late, and a need to backfill a full year, and have the candidate redo the design"
+  streaming_realtime:
+    name: Streaming & Real-Time Processing
+    description: Message brokers, delivery guarantees, ordering, late arrival, windowing, CDC
+    levels:
+      1: ["Has done publish and subscribe by following a message broker example", "Cannot explain the difference between batch and streaming, or that messages can be duplicated"]
+      2: ["Has built and run a consumer that subscribes to an existing topic", "Knows the concepts of offsets and partitions but uses default settings or values someone else chose"]
+      3: ["Knows the difference between at-least-once, at-most-once and exactly-once and can give the reasons for the choice made against the requirements", "Can explain the scope within which a partition key guarantees ordering and has diagnosed the cause of consumer lag", "Distinguishes event time from processing time and sets windows and allowed lateness with reasons"]
+      4: ["Has designed idempotent sinks assuming duplicates, out-of-order events and late arrival, so that results stay correct even after reprocessing", "Has designed a structure that captures source changes through CDC while handling schema changes, deletes and the initial snapshot", "Has set latency and throughput targets, measured against them, and tuned partition count, parallelism and state size"]
+      5: ["Has built an organization-wide event streaming platform and topic and schema standards that multiple teams use", "Has defined at the organization level the roles of the batch and streaming paths and their consistency criteria, reducing duplicate implementations"]
+    probes:
+      1: "Quote the resume's mention of streaming/real-time/message queues/CDC, or if there is none, pick the most latency-sensitive pipeline and have the candidate pin down the scope they personally built"
+      2: "Have the candidate explain why they chose that delivery guarantee, partition key and window configuration, and compare it against the alternative of handling it in batch"
+      3: "Ask how the results go wrong when a consumer restarts and receives the same messages again, when events arrive hours late, or when traffic piles onto a single partition"
+      4: "Change the conditions to 10x event volume, events arriving days late, source schema changes, and reprocessing of a past period, and have the candidate redo the streaming design"
+  processing_perf:
+    name: Distributed Processing, Performance & Cost
+    description: Shuffle and skew, file layout, query tuning, resource sizing, cost
+    levels:
+      1: ["Waits or adds more resources when a query or job is slow", "Cannot explain how data is split up and processed in a distributed engine"]
+      2: ["Has opened an execution plan or job run view to find the slow stage", "Has rewritten a query to read only the columns and partitions it needs"]
+      3: ["Can explain where and why a shuffle occurs and chooses a join strategy based on data sizes", "Has diagnosed and resolved a situation where key skew made only some tasks slow or run out of memory", "Can explain the small-files problem and how file size, compression and columnar formats affect query performance"]
+      4: ["Measures processing time and cost, sets targets, and can present the numbers improved through structural changes", "Has designed resources and partitioning so that jobs do not fail as data grows and the input distribution shifts", "Has applied file layout maintenance such as compaction and clustering without affecting queries in production"]
+      5: ["Has attributed organization-wide compute and storage costs to teams and workloads and built a budgeting system", "Has built performance and cost guidelines and automated checks into the platform, improving the workloads of multiple teams"]
+    probes:
+      1: "Quote the resume's claims about performance improvement/cost reduction/large-scale processing, and have the candidate pin down what they measured, how, and by how much it improved"
+      2: "Ask why they chose that join method, partition count, file format and resource size, and what the alternatives were"
+      3: "Ask how the job breaks when data piles onto a particular key, when small files accumulate, or when the input suddenly grows"
+      4: "Change the conditions to 10x data volume on the same cost budget, with reprocessing of the full history also required, and have the candidate redesign the processing structure"
+  data_quality:
+    name: Data Quality & Testing
+    description: Validation, data contracts, schema evolution, reconciliation, lineage, quality incident handling
+    levels:
+      1: ["Eyeballs a few rows of the result and moves on", "Finds out that data is wrong only when a user reports it"]
+      2: ["Has added basic checks such as nulls, duplicates and row counts to a pipeline", "Has written tests for transformation logic by following someone else's guide"]
+      3: ["Decides which checks block the pipeline and which only warn, based on impact", "Has reconciled the source against the loaded result and found the cause of missing or duplicated rows", "Uses lineage to work out how a schema change affects downstream tables and makes the change in a compatible way"]
+      4: ["Has established data contracts with producers and built a system that blocks contract violations at deploy or load time", "Has led a quality incident from pinpointing the blast radius through quarantine, correction, reprocessing and notifying users", "Has defined and measured quality metrics and reduced repeat incidents through checks and automation"]
+      5: ["Has built organization-wide data quality standards and a validation framework that multiple teams adopted", "Has established at the organization level the contract and schema change procedures between producing and consuming teams"]
+    probes:
+      1: "Quote the resume's mention of data quality/validation/testing, and have the candidate pin down which checks they personally built and what those checks caught"
+      2: "Have the candidate compare against other criteria to justify why they chose those checks, thresholds and the split between blocking and warning"
+      3: "Ask what actually happened in a case where the checks passed but the numbers were wrong, or where an upstream changed a column without notice"
+      4: "Have the candidate rebuild the quality system for a scenario where dozens of source teams change schemas at will and bad data has already spread downstream and must be reprocessed"
+  platform_ops:
+    name: Platform Operations & Observability
+    description: Pipeline deployment, freshness monitoring and SLAs, alerting, on-call, capacity
+    levels:
+      1: ["Edits pipeline code directly in the production environment", "Checks whether anything failed by opening the UI in the morning"]
+      2: ["Has deployed pipeline code through a repository and CI", "Has set up task failure alerts, read the logs and rerun the task"]
+      3: ["Monitors not only failures but also anomalies in freshness, row counts and run time, and sets alert thresholds with reasons", "Has narrowed down the cause of a pipeline delay to resources, upstream or a change in the data", "Has separated development and production environments and has a flow that verifies changes before they reach production"]
+      4: ["Has defined and measured per-dataset freshness SLAs and reduced violations", "Has led incident retrospectives and turned the prevention measures into runbooks and automated recovery", "Has carried out a version upgrade or migration of the orchestrator or processing engine without interrupting pipelines"]
+      5: ["Has designed an organization-wide data platform with self-service deployment and observability that multiple teams use", "Has designed the on-call and escalation structure for data incidents and capacity planning at the organization level"]
+    probes:
+      1: "Quote the resume's mention of pipeline operations/monitoring/incident response, and have the candidate pin down the deployment flow and alerts they personally set up and the incidents they handled"
+      2: "Have the candidate compare against alternatives to explain why they chose that deployment approach, those monitored metrics and those alert thresholds"
+      3: "Ask about a situation where the pipeline succeeded but the data was empty or late, what they looked at and in what order when an alert fired in the middle of the night, and the gaps in that setup"
+      4: "Have the candidate redesign the operations and observability setup for thousands of pipelines, dozens of teams, and a one-hour freshness SLA on core datasets"
+  governance_security:
+    name: Governance & Security
+    description: Access control, PII handling and masking, retention, audit, compliance
+    levels:
+      1: ["Queries every table through a single shared account", "Cannot tell which columns contain personal data"]
+      2: ["Has granted table access by role", "Has masked or excluded personal data columns by following a guide"]
+      3: ["Classifies data by sensitivity and can give the reasoning behind an access policy designed on least privilege", "Knows the difference between masking, pseudonymization and encryption and chooses among them to fit the use", "Has found and cleaned up overly broad permissions or tables that personal data had leaked into"]
+      4: ["Has designed and operated column-level and row-level access control and audit logging", "Has implemented a flow that applies retention periods and deletion requests all the way through derived tables and backups", "Has translated regulatory or audit requirements into data controls and applied them to tables in active use without interruption"]
+      5: ["Has designed the organization's data classification, access and retention policies and embedded them in the platform as policy as code", "Has led personal data incident response and audit and compliance work across multiple teams"]
+    probes:
+      1: "Quote the resume's mention of permissions/personal data/security, or if there is none, pick one dataset the candidate worked with and have them pin down who accessed it and how, and how sensitive columns were handled"
+      2: "Have the candidate compare against alternatives to explain why they chose that permission structure and that masking and retention approach"
+      3: "Ask how the setup breaks when personal data has leaked into logs or derived tables, when permissions of departed employees or other teams linger, or when a deletion request comes in"
+      4: "Have the candidate redesign the governance setup for a scenario with external audits, deletion requests that must be applied end to end within a deadline, and data from multiple countries"

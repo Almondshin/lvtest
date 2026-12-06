@@ -12,16 +12,14 @@ lvtest는 본인 이력서를 바탕으로 인터뷰합니다. Claude Code 플�
 
 ## 트랙
 
-한 세션은 한 트랙만 봅니다. 트랙마다 축 7개가 따로 있습니다.
+한 세션은 한 트랙만 봅니다. 트랙마다 축 7개가 따로 있습니다. 네 트랙 모두 한국어와 영어로 내장돼 있습니다.
 
-| 트랙 | 별칭 | 제공 | 축 |
-|---|---|---|---|
-| `backend` | `be`, `server` | 내장 (무료) | API·서비스 설계 / 데이터 모델링·DB·트랜잭션 / 동시성·성능·캐싱 / 아키텍처·트레이드오프 / 테스트·품질 / 운영·배포·관측 / 보안·인증 |
-| `frontend` | `fe`, `front`, `web` | 추가 트랙 | 컴포넌트·UI 설계 / 상태 관리·데이터 페칭 / 렌더링·성능 / 아키텍처·빌드 / 테스트·품질 / 접근성·UX·호환성 / 배포·관측·보안 |
-| `devops` | `ops`, `infra`, `sre` | 추가 트랙 | IaC·프로비저닝 / CI/CD·릴리스 / 컨테이너·오케스트레이션 / 관측·장애 대응 / 신뢰성·확장·용량 / 네트워크·인프라 / 보안·시크릿·컴플라이언스 |
-| `data` | `de`, `dataeng`, `data-engineering` | 추가 트랙 | 데이터 모델링·웨어하우스 / 배치 파이프라인·오케스트레이션 / 스트리밍·실시간 처리 / 분산 처리·성능·비용 / 데이터 품질·테스트 / 플랫폼 운영·관측 / 거버넌스·보안 |
-
-이 저장소에는 엔진과 backend 트랙이 들어 있습니다. 추가 트랙은 따로 배포하는 루브릭 팩입니다. [추가 트랙](#추가-트랙)을 참고하세요.
+| 트랙 | 별칭 | 축 |
+|---|---|---|
+| `backend` | `be`, `server` | API·서비스 설계 / 데이터 모델링·DB·트랜잭션 / 동시성·성능·캐싱 / 아키텍처·트레이드오프 / 테스트·품질 / 운영·배포·관측 / 보안·인증 |
+| `frontend` | `fe`, `front`, `web` | 컴포넌트·UI 설계 / 상태 관리·데이터 페칭 / 렌더링·성능 / 아키텍처·빌드 / 테스트·품질 / 접근성·UX·호환성 / 배포·관측·보안 |
+| `devops` | `ops`, `infra`, `sre` | IaC·프로비저닝 / CI/CD·릴리스 / 컨테이너·오케스트레이션 / 관측·장애 대응 / 신뢰성·확장·용량 / 네트워크·인프라 / 보안·시크릿·컴플라이언스 |
+| `data` | `de`, `dataeng`, `data-engineering` | 데이터 모델링·웨어하우스 / 배치 파이프라인·오케스트레이션 / 스트리밍·실시간 처리 / 분산 처리·성능·비용 / 데이터 품질·테스트 / 플랫폼 운영·관측 / 거버넌스·보안 |
 
 ## 요구 사항
 
@@ -48,7 +46,15 @@ claude --plugin-dir ~/dev/lvtest
 
 ### MCP 서버
 
-같은 엔진을 로컬 MCP 서버(stdio)로도 쓸 수 있습니다. Claude 데스크톱, Claude Code, Cursor 등 MCP 클라이언트에서 동작합니다. 사용자 컴퓨터에서 실행되고, 별도 서버로 전송되는 데이터는 없습니다.
+같은 엔진이 로컬 MCP 서버(stdio)로 동작합니다. Claude 데스크톱, Claude Code, Cursor 등 MCP 클라이언트에서 쓸 수 있습니다. 사용자 컴퓨터에서 실행되고, 이력서와 답변이 별도 서버로 전송되지 않습니다. [uv](https://docs.astral.sh/uv/)만 있으면 되고, `uvx`가 이 저장소에서 서버를 바로 받아 실행합니다.
+
+**Claude Code**
+
+```bash
+claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvtest-mcp
+```
+
+**Claude 데스크톱, Cursor 등** — 클라이언트의 MCP 설정에 아래를 추가합니다(Claude 데스크톱은 설정 → 개발자 → 구성 편집, 저장 후 앱 재시작).
 
 ```json
 {
@@ -61,25 +67,36 @@ claude --plugin-dir ~/dev/lvtest
 }
 ```
 
-Claude Code에서는:
-
-```bash
-claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvtest-mcp
-```
-
-uvx가 이 저장소에서 서버를 바로 받아 실행하므로 따로 설치할 것이 없습니다.
-
-그다음 평소 말로 요청하면 됩니다. 예: "~/Documents/resume.pdf로 레벨테스트 해 줘", "이력서 없이 백엔드 레벨테스트". 클라이언트가 프롬프트 목록을 보여 주면 `lvtest` 프롬프트를 골라도 됩니다. 서버는 도구 14개(`lvtest_start`, `lvtest_next`, `lvtest_grade`, `lvtest_finish`, `lvtest_audit` 등)를 제공하고, 모델은 `lvtest_guide`가 돌려주는 절차를 따릅니다.
+클라이언트가 `uvx`를 찾지 못하면 `command`에 전체 경로를 적으세요(`which uvx`로 확인).
 
 ## 사용법
 
-Claude Code 안에서, 플러그인으로:
+### MCP로
+
+평소 말로 요청하면 됩니다. 백엔드가 아닌 트랙이나 다른 언어를 원하면 함께 말하세요.
+
+| 이렇게 말하면 | 실행되는 것 |
+|---|---|
+| "/Users/me/Documents/resume.pdf로 레벨테스트 해 줘" | 백엔드, 한국어 |
+| "/Users/me/resume.pdf로 프런트엔드 레벨테스트" | 프런트엔드 |
+| "데브옵스 레벨테스트 영어로, 이력서는 /Users/me/resume.pdf" | 데브옵스, 영어 |
+| "데이터 엔지니어링 레벨테스트, 이력서 파일은 없어" | 데이터. 경력을 직접 설명합니다 |
+| "지난 레벨테스트 채점 일관성 감사해 줘" | 채점 일관성 감사 |
+| "레벨테스트 기록 보여 줘" | 지난 세션 목록 |
+
+이력서는 전체 경로로 알려 주세요. 서버가 사용자 디스크에서 파일을 읽습니다. 클라이언트가 MCP 프롬프트 목록을 보여 주면 `lvtest` 프롬프트에 `track`, `lang`, `resume_path`를 넣어 시작할 수도 있습니다.
+
+서버는 도구 14개를 제공합니다. 모델은 `lvtest_guide`에서 절차를 읽고 `lvtest_start`, `lvtest_profile`, `lvtest_next`, `lvtest_ask`, `lvtest_grade`, `lvtest_finish`로 인터뷰를 진행합니다. `lvtest_report`는 전체 리포트를 돌려주고, `lvtest_transcript`와 `lvtest_audit`은 감사에 쓰이며, `lvtest_tracks`, `lvtest_status`, `lvtest_history`, `lvtest_sessions`는 조회용입니다. 처음 쓸 때 클라이언트가 도구 사용 승인을 묻습니다.
+
+### Claude Code 플러그인으로
 
 ```
 /lvtest ~/Documents/resume.pdf            # 백엔드 (기본)
-/lvtest be en ~/Documents/resume.pdf      # 영어로 진행 (한국어는 ko)
+/lvtest fe ~/Documents/resume.pdf         # 프런트엔드
+/lvtest devops ~/Documents/resume.pdf     # 데브옵스·인프라
+/lvtest data ~/Documents/resume.pdf       # 데이터 엔지니어링
+/lvtest devops en ~/Documents/resume.pdf  # 영어로 진행 (한국어는 ko)
 /lvtest be                                # 이력서 파일 없이: 경력을 직접 설명
-/lvtest devops ~/Documents/resume.pdf     # 추가 트랙 (팩을 설치한 뒤)
 /lvtest audit                             # 최근 세션의 채점 일관성 측정
 ```
 
@@ -124,20 +141,18 @@ Claude Code 안에서, 플러그인으로:
 
 채점은 LLM이 하는 유일한 단계라서, 얼마나 안정적인지 측정할 수 있게 했습니다. `/lvtest audit`은 끝난 세션의 답변을 원래 채점 값을 보지 않고 다시 채점하고, `lvtest audit`이 둘을 비교합니다. 레벨 일치율, 1레벨 이내 일치율, 평균 레벨 차이, 단계 통과 여부가 뒤집힌 횟수, 종합 레벨이 유지되는지를 알려 줍니다. 감사는 세션을 바꾸지 않습니다.
 
-## 추가 트랙
+## 나만의 트랙
 
-트랙 하나는 루브릭 파일 두 개입니다: `<track>.yaml`(한국어)과 `en/<track>.yaml`(영어). lvtest는 내장 트랙을 플러그인에서 읽고, 그 밖의 트랙을 `~/.lvtest/rubrics/`(`$LVTEST_HOME/rubrics/`)에서 읽습니다.
+트랙 하나는 루브릭 파일 두 개입니다: `<track>.yaml`(한국어)과 `en/<track>.yaml`(영어). lvtest는 내장 트랙 외에 `~/.lvtest/rubrics/`(`$LVTEST_HOME/rubrics/`)에 둔 트랙도 읽습니다.
 
 ```
 ~/.lvtest/rubrics/
-├── devops.yaml
+├── mobile.yaml
 └── en/
-    └── devops.yaml
+    └── mobile.yaml
 ```
 
-팩을 이 폴더에 복사하면 `lvtest tracks`에 트랙이 나타나고 `/lvtest <track>`으로 응시할 수 있습니다. 다른 설정은 필요 없고, 플러그인을 업데이트해도 이 폴더는 그대로입니다. 팩이 내장 트랙을 덮어쓸 수는 없습니다.
-
-같은 방법으로 자기만의 트랙도 만들 수 있습니다. [개발](#개발)을 참고하세요.
+그러면 `lvtest tracks`에 트랙이 나타나고 `/lvtest mobile`과 MCP에서 쓸 수 있습니다. lvtest를 업데이트해도 이 폴더는 그대로이고, 직접 만든 트랙이 내장 트랙을 덮어쓸 수는 없습니다. 파일 형식은 [개발](#개발)을 참고하세요.
 
 ## 개인정보
 
@@ -157,9 +172,9 @@ uv run lvtest-mcp        # MCP 서버 (stdio)
 
 트랙을 만들려면:
 
-1. `backend.yaml`과 영어 번역본을 복사해 축 정확히 7개로 다시 씁니다. 두 파일의 축 키는 같아야 합니다.
+1. `src/lvtest/rubric/`의 `backend.yaml`과 영어 번역본을 복사해 축 정확히 7개로 다시 씁니다. 두 파일의 축 키는 같아야 합니다.
 2. `track`을 파일 이름과 같게 적고, 짧은 이름을 `aliases`에 나열합니다.
-3. 파일을 `~/.lvtest/rubrics/`(개인용·추가 트랙) 또는 `src/lvtest/rubric/`(내장 트랙)에 둡니다.
+3. 파일을 `~/.lvtest/rubrics/`(개인용 트랙) 또는 `src/lvtest/rubric/`(내장 트랙)에 둡니다.
 
 내장 트랙이 모든 언어로 로드되는지, 번역본의 구조가 같은지는 테스트가 확인합니다.
 

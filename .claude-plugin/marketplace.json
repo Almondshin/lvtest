@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "lvtest",
-  "description": "Resume-based developer level test. Interviews you with follow-up questions on your own resume, grades 7 axes against a fixed rubric, and reports an L1–L5 level. Backend track built in; frontend, DevOps and data engineering available as add-on tracks. English and Korean.",
+  "description": "Resume-based developer level test. Interviews you with follow-up questions on your own resume, grades 7 axes against a fixed rubric, and reports an L1–L5 level. Tracks: backend, frontend, DevOps, data engineering. English and Korean. Also runs as an MCP server.",
   "owner": {
     "name": "Almondshin",
     "email": "almondshin8@gmail.com"
@@ -9,8 +9,8 @@
   "plugins": [
     {
       "name": "lvtest",
-      "description": "Resume-based developer level test. Interviews you with follow-up questions on your own resume, grades 7 axes against a fixed rubric, and reports an L1–L5 level. Backend track built in; frontend, DevOps and data engineering available as add-on tracks. English and Korean.",
-      "version": "0.5.0",
+      "description": "Resume-based developer level test. Interviews you with follow-up questions on your own resume, grades 7 axes against a fixed rubric, and reports an L1–L5 level. Tracks: backend, frontend, DevOps, data engineering. English and Korean. Also runs as an MCP server.",
+      "version": "0.6.0",
       "author": {
         "name": "Almondshin"
       },

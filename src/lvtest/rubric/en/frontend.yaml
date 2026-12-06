@@ -1,0 +1,113 @@
+version: "1"
+track: frontend
+label: Frontend
+levels:
+  1: Entry
+  2: Junior
+  3: Mid
+  4: Senior
+  5: Staff
+stages:
+  1: {goal: "Experience check — what exactly did you do, and how", pass_level: 2}
+  2: {goal: "Rationale — why did you make that choice, and what were the alternatives", pass_level: 3}
+  3: {goal: "Trade-offs and limits — what are the downsides of that choice, and under what conditions does it break", pass_level: 4}
+  4: {goal: "Deep dive — what would you do under 10x users, low-end devices, slow networks, or changed requirements", pass_level: 5}
+axes:
+  component_design:
+    name: Component & UI Design
+    description: Component boundaries, composition, reuse, design systems
+    levels:
+      1: ["Puts an entire screen into a single component or copies and pastes examples", "Cannot explain why the components were split the way they were"]
+      2: ["Has extracted repeated UI into a component and reused it through props", "Assembles screens from the shared components the team has already defined"]
+      3: ["Draws component boundaries by reason for change and can state the rationale", "Has fixed a component whose props kept growing by restructuring it around composition", "Separates presentation from data and logic so the same UI is reused in different contexts"]
+      4: ["Has designed the interface of shared components used across multiple screens and teams and evolved it while preserving backward compatibility", "Has defined design tokens and variant rules so that theme and brand changes were absorbed without modifying components", "Has incrementally removed a shared component hardened around the wrong abstraction without breaking its call sites"]
+      5: ["Has built an organization-wide design system, established its contribution, versioning, and deprecation processes, and had multiple teams adopt it", "Has set component standards together with the design organization and managed UI consistency across products as a metric"]
+    probes:
+      1: "Quote the resume's mention of component/UI development, pick one screen, and have the candidate specify which components it was split into and which parts they built themselves"
+      2: "Have the candidate explain why they split at that granularity and chose that interface (props, composition style), compared with other ways of dividing it"
+      3: "Ask how the component breaks when requirements change and variants keep piling up, or when another screen needs to use it slightly differently"
+      4: "Change the conditions to five teams and three products sharing the same components with multiple brand themes, and have them redo the design and the release and versioning policy"
+  state_data:
+    name: State Management & Data Fetching
+    description: Client/server state, caching, synchronization, optimistic updates, race conditions
+    levels:
+      1: ["Puts every value into global state or a single component", "Cannot explain why the data differs when the screen is reopened"]
+      2: ["Has called an API and reflected loading, error, and success states in the UI", "Uses the team's state management tool following the established patterns"]
+      3: ["Distinguishes server state from client state and decides where each should live with reasons", "Has diagnosed and fixed a race condition in which a late response overwrote the latest screen", "Designs cache keys and invalidation timing and can explain stale-data problems"]
+      4: ["Has designed and operated failure rollback and conflict handling for optimistic updates", "Has solved state synchronization and ordering problems across tabs, across devices, and with real-time updates", "Has measured and reduced unnecessary requests and duplicate fetching and confirmed the effect with numbers"]
+      5: ["Has built an organization-wide data fetching and caching layer and conventions that multiple teams adopted", "Has co-designed API contracts and cache policies with the backend organization to structurally reduce cross-screen data consistency problems"]
+    probes:
+      1: "Quote the resume's mention of state management/API integration, pick one screen, and have the candidate specify which state lives where and when it is fetched from the server"
+      2: "Ask why that state was placed there (local, global, server cache, URL), and what the rationale and alternatives were for the tool they chose"
+      3: "Ask how the screen and the data drift apart when requests overlap, responses arrive out of order, or a save fails"
+      4: "Change the conditions to offline use, concurrent editing by multiple users, and real-time updates, and have them redo the state and synchronization design"
+  rendering_perf:
+    name: Rendering & Performance
+    description: Rendering model, CSR/SSR/hydration, Core Web Vitals, bundle size, profiling
+    levels:
+      1: ["Cannot explain when or why the screen re-renders", "Performance response is at the level of 'if it is slow, blame the device'"]
+      2: ["Has inspected network and rendering in developer tools and fixed an obviously slow part", "Has applied image lazy loading or memoization by following guidance"]
+      3: ["Has used a profiler to find unnecessary re-renders or long tasks and fixed the cause", "Chooses between CSR, SSR, and static generation according to the nature of the page and can state the rationale", "Knows what each Core Web Vitals metric measures and has reduced bundle size through bundle analysis"]
+      4: ["Has set performance targets from real-user measurement data and met them", "Has diagnosed hydration cost and mismatch problems and changed the design to partial or progressive hydration or streaming", "Has designed loading order and main-thread work against low-end devices and slow networks as the baseline"]
+      5: ["Has created organization-wide performance budgets and a regression-blocking system that teams adhere to", "Has decided the rendering strategy across products and led prioritization by tying performance improvements to business metrics"]
+    probes:
+      1: "Quote the resume's claims about performance improvement/rendering, and have the candidate specify what they measured, with which tool, and by how much it improved"
+      2: "Have the candidate explain why they chose that rendering approach and optimization technique, compared with other methods"
+      3: "Ask about cases where the optimization made things slower or broke (cache mismatch, hydration errors, memory growth), and what they did when lab measurements and real-user numbers disagreed"
+      4: "Change the conditions to 10x users, low-end devices, slow networks, and many third-party scripts, and have them redo the loading and rendering design"
+  architecture_build:
+    name: Architecture & Build
+    description: Module structure, routing, code splitting, build tooling, monorepo, migration
+    levels:
+      1: ["Uses the folder structure generated by the project scaffolding tool as is", "Has never touched the build configuration and does not know what it does"]
+      2: ["Separates pages, components, and API-calling code into folders and can explain their roles", "Has added a plugin or environment variable to an existing build configuration"]
+      3: ["Splits modules by feature or domain and decides dependency direction with reasons", "Applies route-level code splitting and can explain how the chunks are divided", "Has diagnosed the cause of a slow or broken build at the configuration and dependency level"]
+      4: ["Has incrementally migrated a legacy framework or build tool without service downtime", "Has designed monorepo or package boundaries and operated per-team independent deployment and build caching", "Has enforced module boundaries with tooling and measured and improved build and deploy times"]
+      5: ["Has standardized the frontend structure and shared toolchain across multiple teams and had them adopt it", "Has aligned structural decisions such as splitting or merging apps with the organizational structure and led technical direction through decision records"]
+    probes:
+      1: "Quote the resume's mention of project structure/build, and have the candidate specify what units it was divided into and which parts they decided or configured themselves"
+      2: "Have the candidate explain why they chose that folder structure, routing, and build tool, and state the trade-offs compared with other setups"
+      3: "Ask how the structure breaks as features and headcount grow, when a shared module has to change, or when the build gets slow"
+      4: "Change the conditions to three teams developing one app concurrently with different release cadences and legacy code that must be moved while in production, and have them redesign the structure"
+  testing_quality:
+    name: Testing & Quality
+    description: Unit/integration/E2E, visual regression, type safety, flaky tests
+    levels:
+      1: ["Writes no tests and verifies only by clicking around in the browser", "Cannot distinguish between types of tests"]
+      2: ["Writes unit tests for utility functions or components and runs them in CI", "Fixes type-check and lint errors by following guidance"]
+      3: ["Distinguishes unit/integration/E2E by purpose and can say what not to test and why", "Writes tests against user behaviour rather than implementation details so they survive refactoring", "Has diagnosed and isolated tests made unstable by network, time, or animation"]
+      4: ["Has measured and reduced the flaky test rate and operated E2E as a release-blocking gate", "Has introduced visual regression tests or API contract tests that stopped regressions that used to surface in production", "Has raised type strictness in stages and generated API types from a schema to reduce runtime errors"]
+      5: ["Has defined and improved organization-level frontend quality metrics (defect escape rate, regression count)", "Has built test infrastructure and guides that multiple teams adopted"]
+    probes:
+      1: "Quote the resume's mention of testing/types/quality, and have the candidate specify which tests they wrote themselves and what those tests verified"
+      2: "Ask why they wrote that kind of test in that proportion, and the rationale and alternatives for choosing between mocks and a real browser or real API"
+      3: "Ask about a case where tests passed but production broke, about intermittently failing tests, and what they did when a design change broke tests en masse"
+      4: "Change the conditions to deploying several times a day, many supported browsers and devices, and multiple teams contributing to one app, and have them rebuild the test strategy"
+  accessibility_ux:
+    name: Accessibility, UX & Compatibility
+    description: Semantic markup, keyboard and screen readers, responsive design, internationalization, cross-browser
+    levels:
+      1: ["Builds every element out of meaningless tags and click handlers", "Checks only in their own browser and at their own screen size"]
+      2: ["Has applied semantic tags, alternative text, and form labels by following guidance", "Has split mobile and desktop layouts with media queries"]
+      3: ["Implements focus order and focus management so the main flows can be completed with the keyboard alone", "Has checked with a screen reader directly and fixed problems where role, name, or state was announced incorrectly", "Diagnoses behavioural differences between browsers and decides the support range with reasons"]
+      4: ["Has designed composite widgets such as modals and comboboxes to follow accessibility patterns and verified them with assistive technology", "Has prioritized accessibility audit findings, fixed them in stages while the service stayed in production, and blocked regressions with automated checks", "Has designed layouts and a translation workflow that do not break under multiple languages, right-to-left scripts, and enlarged text"]
+      5: ["Has created organization-wide accessibility standards and a review process and made them stick as a release requirement", "Has led a process, together with the design and product organizations, that builds accessibility and compatibility into the initial design stage"]
+    probes:
+      1: "Quote the resume's mention of accessibility/responsive design/internationalization, or if there is none, pick one screen they built and have the candidate specify how they made it work with a keyboard and on mobile"
+      2: "Have the candidate explain why they chose that markup, focus handling, and those responsive breakpoints, compared with other approaches"
+      3: "Ask how the screen breaks for a screen reader user, a user who has enlarged text to 200%, and a user on an old browser"
+      4: "Change the conditions to legal accessibility compliance, ten languages, right-to-left scripts, and low-end device support, and have them rebuild the UI design and verification system"
+  delivery_security:
+    name: Delivery, Observability & Security
+    description: CI/CD, feature flags, error tracking and RUM, XSS/CSRF/CSP, auth token handling, dependency risk
+    levels:
+      1: ["Someone else handles deployment, or they upload build output manually", "Cannot explain where tokens are stored or what XSS is"]
+      2: ["Has built with CI/CD and deployed to static hosting or a CDN", "Looks at errors collected in an error tracking tool and fixes them, and leaves user input to the framework's default escaping"]
+      3: ["Has narrowed a production error down by source map, release version, and user environment to find the cause", "Compares the XSS/CSRF risks of auth token storage locations (cookie, storage, memory) and decides with reasons", "Has cache invalidation and rollback procedures in place after deployment and assesses and responds to dependency vulnerability alerts"]
+      4: ["Has split releases with feature flags and progressive rollout and operated automatic halt and rollback based on error-rate and performance metrics", "Has started CSP in report-only mode, moved it to enforcement without service disruption, and brought third-party script risk under control", "Has solved by design the situation where old-version clients mix with new APIs and new chunks during a deployment"]
+      5: ["Has built an organization-wide frontend deployment and observability platform that multiple teams adopted", "Has set frontend security standards and a dependency supply-chain policy together with the security organization and led incident response"]
+    probes:
+      1: "Quote the resume's mention of deployment/monitoring/security, or if there is none, pick one project and have the candidate specify how the deployment process and login token handling were done"
+      2: "Have the candidate explain why they chose that deployment approach, error tracking tool, and token storage method, compared with alternatives"
+      3: "Ask how they actually trace and stop it when errors rise only in a specific browser right after a deployment or when script injection could leak a token, and where the gaps in that setup are"
+      4: "Change the conditions to 10x users, dozens of deployments a day, many third-party scripts, and security audit requirements, and have them redesign the deployment, observability, and security setup"

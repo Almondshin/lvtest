@@ -18,23 +18,44 @@ from tests.conftest import NOW, PACK_AXIS_KEYS, PACK_PROFILE, PROFILE, install_p
 
 @pytest.mark.parametrize(
     "given,expected",
-    [(None, "backend"), ("", "backend"), ("be", "backend"), ("backend", "backend"), ("BE", "backend"), ("  server ", "backend")],
+    [
+        (None, "backend"), ("", "backend"), ("be", "backend"), ("backend", "backend"), ("BE", "backend"), ("  server ", "backend"),
+        ("devops", "devops"), ("ops", "devops"), ("infra", "devops"), ("sre", "devops"),
+        ("fe", "frontend"), ("front", "frontend"), ("web", "frontend"),
+        ("de", "data"), ("dataeng", "data"), ("data-engineering", "data"),
+    ],
 )
 def test_resolve_track_accepts_builtin_aliases(given, expected):
     assert resolve_track(given) == expected
 
 
-def test_only_the_backend_track_is_built_in():
-    assert available_tracks() == ["backend"]
-    assert track_aliases() == {"backend": "backend", "be": "backend", "server": "backend"}
+def test_four_tracks_are_built_in():
+    assert available_tracks() == ["backend", "data", "devops", "frontend"]
+    assert sorted(set(track_aliases().values())) == ["backend", "data", "devops", "frontend"]
+    assert track_aliases()["be"] == "backend" and track_aliases()["sre"] == "devops"
+
+
+@pytest.mark.parametrize(
+    "track,label,first_axis",
+    [("backend", "백엔드", "api_design"), ("frontend", "프런트엔드", "component_design"),
+     ("devops", "데브옵스", "iac_provisioning"), ("data", "데이터 엔지니어링", "data_modeling")],
+)
+def test_builtin_rubric_is_complete(track, label, first_axis):
+    r = load_rubric(track)
+    assert r.track == track and r.label == label and r.axis_keys[0] == first_axis
+    assert {s: r.stages[s].pass_level for s in (1, 2, 3, 4)} == {1: 2, 2: 3, 3: 4, 4: 5}
+    for axis in r.axes:
+        assert axis.name and axis.description
+        assert all(axis.levels[level] for level in (1, 2, 3, 4, 5))
+        assert all(axis.probes[stage].strip() for stage in (1, 2, 3, 4))
 
 
 def test_resolve_track_rejects_unknown_and_points_at_the_pack_directory(isolated_home):
     with pytest.raises(LvtestError) as ei:
-        resolve_track("devops")
+        resolve_track("golang")
     assert ei.value.code == "unknown_track"
-    assert ei.value.extra["track"] == "devops"
-    assert ei.value.extra["available"] == ["backend"]
+    assert ei.value.extra["track"] == "golang"
+    assert ei.value.extra["available"] == ["backend", "data", "devops", "frontend"]
     assert ei.value.extra["pack_dir"] == str(isolated_home / "rubrics")
     assert pack_rubric_dir() == isolated_home / "rubrics"
 
@@ -46,7 +67,7 @@ def test_backend_rubric_has_label():
 # ---------- 추가 트랙(루브릭 팩) ----------
 
 def test_installed_pack_becomes_a_track(pack):
-    assert available_tracks() == ["backend", "mobile"]
+    assert available_tracks() == ["backend", "data", "devops", "frontend", "mobile"]
     r = load_rubric("mobile")
     assert r.track == "mobile" and r.label == "모바일"
     assert r.axis_keys == PACK_AXIS_KEYS
@@ -180,8 +201,11 @@ def test_avoid_questions_do_not_leak_across_tracks(resume, pack):
 def test_engine_tracks_lists_each_track_with_its_axes(pack):
     out = engine.tracks()
     assert out["pack_dir"] == str(pack)
-    assert [t["track"] for t in out["tracks"]] == ["backend", "mobile"]
-    backend, mobile = out["tracks"]
+    assert [t["track"] for t in out["tracks"]] == ["backend", "data", "devops", "frontend", "mobile"]
+    backend, data, devops, frontend, mobile = out["tracks"]
+    assert devops["aliases"] == ["devops", "infra", "ops", "sre"]
+    assert data["aliases"] == ["data", "data-engineering", "dataeng", "de"]
+    assert frontend["aliases"] == ["fe", "front", "frontend", "web"]
     assert backend["label"] == "백엔드"
     assert backend["aliases"] == ["backend", "be", "server"]
     assert [a["key"] for a in mobile["axes"]] == PACK_AXIS_KEYS
@@ -192,4 +216,4 @@ def test_engine_tracks_lists_each_track_with_its_axes(pack):
 def test_tracks_command_emits_json():
     result = CliRunner().invoke(app, ["tracks"])
     assert result.exit_code == 0
-    assert [t["track"] for t in json.loads(result.stdout)["tracks"]] == ["backend"]
+    assert [t["track"] for t in json.loads(result.stdout)["tracks"]] == ["backend", "data", "devops", "frontend"]
