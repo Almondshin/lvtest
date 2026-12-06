@@ -21,6 +21,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "average": "평균 {score}",
         "end_line": "종료 사유: {reason} ({n}문항) · 루브릭 v{version}",
         "end_done": "확신도 충족",
+        "end_exhausted": "질문 소진 (축당 주제 상한 도달)",
         "end_max": "문항 상한 도달",
         "end_user_stop": "사용자 중단",
         "undetermined": "> 미확정 축 (채점된 답변 없음): ",
@@ -56,6 +57,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "average": "Average {score}",
         "end_line": "Ended: {reason} ({n} questions) · rubric v{version}",
         "end_done": "confidence reached",
+        "end_exhausted": "no questions left (topic limit per axis reached)",
         "end_max": "question limit reached",
         "end_user_stop": "stopped by user",
         "undetermined": "> Undetermined axes (no graded answers): ",
@@ -236,12 +238,14 @@ def render_report(
         )
         L.append(T["average"].format(score=f"{overall.score:.1f}") + bottleneck)
     L.append("")
-    reason = T.get(f"end_{session.end_reason}", session.end_reason or "—")
+    low = [k for k, s in stats.items() if s.score is not None and s.confidence < CONFIDENCE_THRESHOLD]
+    # done 은 "더 물을 것이 없음"이다. 확신도가 모자란 축이 남았으면 확신도 충족이라고 쓰지 않는다.
+    exhausted = session.end_reason == "done" and bool(low or overall.undetermined)
+    reason = T["end_exhausted"] if exhausted else T.get(f"end_{session.end_reason}", session.end_reason or "—")
     L.append(T["end_line"].format(reason=reason, n=session.question_no, version=session.rubric_version))
     if overall.undetermined:
         L.append("")
         L.append(T["undetermined"] + ", ".join(name[k] for k in overall.undetermined))
-    low = [k for k, s in stats.items() if s.score is not None and s.confidence < CONFIDENCE_THRESHOLD]
     if low:
         L.append("")
         L.append(T["low_confidence"].format(threshold=CONFIDENCE_THRESHOLD) + ", ".join(name[k] for k in low))

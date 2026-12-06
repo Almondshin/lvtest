@@ -132,3 +132,20 @@ def test_comparison_rubric_mismatch():
     assert c["comparable"] is False and "루브릭" in c["reason"]
     text = render_report(now, R, nstats, compute_overall(nstats), c)
     assert "루브릭 변경으로 비교 불가" in text
+
+
+def test_done_with_low_confidence_axes_is_not_reported_as_confidence_reached():
+    from lvtest.models import Grade, Thread, Turn
+    from lvtest.rubric import load_rubric
+    from lvtest.report import render_report
+    from lvtest.scoring import compute_all, compute_overall
+    from tests.conftest import make_session
+
+    weak = Turn(question_no=1, stage=1, question="q", asked_at="t",
+                grade=Grade(axis="security", level_evidence=1, strength=0.5, answer_kind="dont_know"))
+    s = make_session(state="finished", end_reason="done", finished="t",
+                     threads=[Thread(axis="security", hook="", open=False, turns=[weak])])
+    r = load_rubric("backend")
+    stats = compute_all(s, r)
+    text = render_report(s, r, stats, compute_overall(stats), None)
+    assert "종료 사유: 질문 소진" in text and "확신도 충족" not in text
