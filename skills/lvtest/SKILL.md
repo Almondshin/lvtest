@@ -1,6 +1,6 @@
 ---
 name: lvtest
-description: "Resume-based developer level test (self-assessment). Reads a resume (pdf/docx/md) or a short self-introduction, interviews the user with follow-up questions like an interviewer, grades 7 axes against a fixed rubric and reports an L1–L5 level. Tracks: backend (be), frontend (fe), DevOps/infra (devops), data engineering (data). Works in English and Korean. Use when the user says 'level test', '/lvtest', 'assess my level', 'mock technical interview on my resume', '레벨테스트', '실력 테스트', '데브옵스 테스트', '인프라 평가'. Also handles '/lvtest audit' to measure grading consistency."
+description: "Resume-based developer level test (self-assessment). Reads a resume (pdf/docx/md) or a short self-introduction, interviews the user with follow-up questions like an interviewer, grades 7 axes against a fixed rubric and reports an L1–L5 level. The backend track (be) is built in; frontend, DevOps/infra and data engineering are add-on tracks. Works in English and Korean. Use when the user says 'level test', '/lvtest', 'assess my level', 'mock technical interview on my resume', '레벨테스트', '실력 테스트', '데브옵스 테스트', '인프라 평가'. Also handles '/lvtest audit' to measure grading consistency."
 ---
 
 # /lvtest — resume-based level test
@@ -31,39 +31,32 @@ JSON
 Read the arguments after `/lvtest` like this:
 
 - If the first token is `audit`, go to "Grading consistency audit" below instead of running an interview.
-- A track token selects the track. It is optional; the default is `be`.
-
-  | Token | Track |
-  |---|---|
-  | `be`, `backend`, `server` | backend |
-  | `fe`, `frontend`, `front`, `web` | frontend |
-  | `devops`, `ops`, `infra`, `sre` | devops |
-  | `data`, `de`, `dataeng`, `data-engineering` | data |
+- A track token selects the track. It is optional; the default is `be`. The backend track (`be`, `backend`, `server`) is built in. Other tracks exist only if their rubric pack is installed, for example `fe`/`frontend`, `devops`/`ops`/`infra`/`sre`, `data`/`de`. Treat the first token as a track token when it is not a language token, not `audit` and not a file path; the CLI decides whether it is valid.
 
 - A language token `en` or `ko` (or `--lang en`) selects the language. If none is given, use the language the user is writing in: Korean → `ko`, anything else → `en`.
 - The remaining token is the resume path. It is optional (see step 1).
 
 ```
 /lvtest ~/resume.pdf             → track=be
-/lvtest fe ~/resume.pdf          → track=frontend
-/lvtest devops en ~/resume.pdf   → track=devops, lang=en
-/lvtest data                     → track=data, no resume file
+/lvtest be en ~/resume.pdf       → track=be, lang=en
+/lvtest be                       → track=be, no resume file
+/lvtest devops ~/resume.pdf      → track=devops (needs the devops pack)
 ```
 
 Tracks have **different axes, and reports and history comparison are isolated per track**. One session covers one track.
-`uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest tracks` lists the tracks and their axes.
+`uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest tracks` lists the installed tracks, their aliases and their axes.
 
 The session language (`lang`) decides the language of everything the user sees: your questions, your short replies, the summary and the report. The CLI returns rubric text in that language. Examples in this document are written in English; when `lang` is `ko`, say the same thing in polite Korean (존댓말).
 
 1. Run `uv --version`. If it is missing, tell the user "uv is required: `curl -LsSf https://astral.sh/uv/install.sh | sh`" and stop.
-2. Do not ask which track to use; start right away. One exception: if the track is the default (`be`) and the `resume_text` returned by `start` is clearly a resume for another track, ask one line — "This looks like a DevOps resume. Shall I run `/lvtest devops <path>` instead?" — wait for the answer, and if the user agrees, abandon that session and `start` again.
+2. Do not ask which track to use; start right away. One exception: if the track is the default (`be`) and the `resume_text` returned by `start` is clearly a resume for another track, and `lvtest tracks` shows that track is installed, ask one line — "This looks like a DevOps resume. Shall I run `/lvtest devops <path>` instead?" — wait for the answer, and if the user agrees, abandon that session and `start` again. Do not suggest a track that is not installed.
 
 ### 1. Start the session
 
 With a resume file (make the path absolute):
 
 ```bash
-uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest start <resume path> --track <be|fe|devops|data> --lang <ko|en>
+uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest start <resume path> --track <track> --lang <ko|en>
 ```
 
 Without a resume file: ask the user once — "Paste your resume text, or describe your experience in a few sentences: your role, years of experience, and two or three projects with what you personally built." — and pass their reply **verbatim** as the text. Do not add, summarize or improve it.
@@ -241,10 +234,11 @@ The audit never changes the session or the report.
 | `invalid_state` | The flow is out of sync. Recover with `lvtest status <id>`. |
 | `invalid_question` / `invalid_reason` | A CLI argument you built is wrong. Fix it as the message says and retry. |
 | `index_corrupt` | The history index is damaged. Move `$LVTEST_HOME/reports/index.json` (default `~/.lvtest/reports/index.json`) to `index.json.bak` and run `lvtest finish <id>` again. Only the comparison with past sessions is lost; the report is still written. |
-| `invalid_rubric` | A plugin file is damaged. Suggest reinstalling (`git pull`, then restart) and stop. |
+| `invalid_rubric` | A rubric file is damaged. For a built-in track suggest reinstalling the plugin (`git pull`, then restart); for an add-on track suggest copying the pack again. Then stop. |
 | `no_question` | The interview is over. Run `lvtest finish <id>`. |
 | `session_not_found` / `session_corrupt` | Check the list with `lvtest sessions` (or `lvtest history`) and ask the user to choose. |
-| `unknown_track` / `unknown_lang` | Not supported. `error.available` lists the valid values. `start` again with one of them. |
+| `unknown_track` | That track is not installed. Tell the user which tracks are installed (`error.available`) and that add-on tracks are rubric packs copied into `error.pack_dir`. Offer to run an installed track instead; do not improvise a rubric for the missing one. |
+| `unknown_lang` | Not supported. `error.available` lists the valid values. `start` again with one of them. |
 
 ## Do not
 

@@ -24,17 +24,39 @@ PROFILE = {
     "security": {"relevance": 0.1, "hooks": []},
 }
 
-DEVOPS_PROFILE = {
-    "iac_provisioning": {"relevance": 0.9, "hooks": ["Terraform으로 EKS 클러스터 프로비저닝"]},
-    "cicd_delivery": {"relevance": 0.8, "hooks": ["ArgoCD로 GitOps 배포 파이프라인 구축"]},
-    "container_orchestration": {"relevance": 0.7, "hooks": ["Kubernetes HPA로 오토스케일링 구성"]},
-    "observability_incident": {"relevance": 0.6, "hooks": ["Prometheus·Grafana 대시보드 구축"]},
-    "reliability_scaling": {"relevance": 0.5, "hooks": ["멀티 AZ 구성으로 가용성 확보"]},
-    "network_infra": {"relevance": 0.4, "hooks": ["VPC 서브넷·보안 그룹 설계"]},
-    "security_compliance": {"relevance": 0.1, "hooks": []},
-}
+# 추가 트랙(루브릭 팩) 테스트용 가짜 트랙. 내장 backend 루브릭을 복사해 이름과 마지막 축만 바꾼다.
+PACK_AXIS_KEYS = [
+    "api_design", "data_db", "concurrency_perf", "architecture",
+    "testing_quality", "ops_infra", "store_release",
+]
+PACK_PROFILE = {k: {"relevance": 0.5, "hooks": ["훅"]} for k in PACK_AXIS_KEYS[:-1]}
+PACK_PROFILE["store_release"] = {"relevance": 0.1, "hooks": []}
 
-PROFILES = {"backend": PROFILE, "devops": DEVOPS_PROFILE}
+PROFILES = {"backend": PROFILE, "mobile": PACK_PROFILE}
+
+
+def install_pack(home, track="mobile", label="모바일", aliases=("app", "ios"), langs=("ko", "en")):
+    """LVTEST_HOME/rubrics 아래에 추가 트랙을 설치한다."""
+    import yaml
+
+    from lvtest.rubric import builtin_rubric_dir
+
+    for lang in langs:
+        rel = "backend.yaml" if lang == "ko" else f"{lang}/backend.yaml"
+        data = yaml.safe_load((builtin_rubric_dir() / rel).read_text(encoding="utf-8"))
+        data["track"] = track
+        data["label"] = label if lang == "ko" else track.capitalize()
+        data["aliases"] = list(aliases)
+        data["axes"] = {("store_release" if k == "security" else k): v for k, v in data["axes"].items()}
+        dest = home / "rubrics" / (f"{track}.yaml" if lang == "ko" else f"{lang}/{track}.yaml")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+@pytest.fixture
+def pack(isolated_home):
+    install_pack(isolated_home)
+    return isolated_home / "rubrics"
 
 
 def make_session(**overrides) -> Session:

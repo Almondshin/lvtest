@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from lvtest.errors import LvtestError
 from lvtest.models import AvoidQuestion, ProfileAxis, ResumeInfo, Session
 from lvtest.resume import extract_text
-from lvtest.rubric import TRACK_ALIASES, Rubric, available_tracks, load_rubric, resolve_lang
+from lvtest.rubric import Rubric, available_tracks, load_rubric, pack_rubric_dir, resolve_lang, track_aliases
 from lvtest.session import list_sessions, load_session, new_session_id, save_session
 from lvtest.grading import ungradable_grade, validate_grade
 from lvtest.models import Grade, Thread, Turn
@@ -502,16 +502,17 @@ def audit(session_id: str, data: dict) -> dict:
 
 def tracks() -> dict:
     out = []
+    aliases = track_aliases()
     for name in available_tracks():
         rubric = load_rubric(name)
         out.append({
             "track": name,
             "label": rubric.label,
-            "aliases": sorted(a for a, canonical in TRACK_ALIASES.items() if canonical == name),
+            "aliases": sorted(a for a, canonical in aliases.items() if canonical == name),
             "rubric_version": rubric.version,
             "axes": _axes_payload(rubric),
         })
-    return {"tracks": out}
+    return {"tracks": out, "pack_dir": str(pack_rubric_dir())}
 
 
 def history() -> dict:

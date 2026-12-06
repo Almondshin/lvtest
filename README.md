@@ -14,12 +14,14 @@ It is a **self-assessment tool**: use it to find out where you stand and what to
 
 One session covers one track. Each track has its own seven axes.
 
-| Track | Aliases | Axes |
-|---|---|---|
-| `backend` | `be`, `server` | API & service design · data modeling, databases & transactions · concurrency, performance & caching · architecture & trade-offs · testing & quality · operations, deployment & observability · security & authentication |
-| `frontend` | `fe`, `front`, `web` | component & UI design · state management & data fetching · rendering & performance · architecture & build · testing & quality · accessibility, UX & compatibility · delivery, observability & security |
-| `devops` | `ops`, `infra`, `sre` | IaC & provisioning · CI/CD & release · containers & orchestration · observability & incident response · reliability, scaling & capacity · network & infrastructure · security, secrets & compliance |
-| `data` | `de`, `dataeng`, `data-engineering` | data modeling & warehousing · batch pipelines & orchestration · streaming & real-time processing · distributed processing, performance & cost · data quality & testing · platform operations & observability · governance & security |
+| Track | Aliases | Included | Axes |
+|---|---|---|---|
+| `backend` | `be`, `server` | built in (free) | API & service design · data modeling, databases & transactions · concurrency, performance & caching · architecture & trade-offs · testing & quality · operations, deployment & observability · security & authentication |
+| `frontend` | `fe`, `front`, `web` | add-on | component & UI design · state management & data fetching · rendering & performance · architecture & build · testing & quality · accessibility, UX & compatibility · delivery, observability & security |
+| `devops` | `ops`, `infra`, `sre` | add-on | IaC & provisioning · CI/CD & release · containers & orchestration · observability & incident response · reliability, scaling & capacity · network & infrastructure · security, secrets & compliance |
+| `data` | `de`, `dataeng`, `data-engineering` | add-on | data modeling & warehousing · batch pipelines & orchestration · streaming & real-time processing · distributed processing, performance & cost · data quality & testing · platform operations & observability · governance & security |
+
+This repository contains the engine and the backend track. The add-on tracks are rubric packs distributed separately; see [Add-on tracks](#add-on-tracks).
 
 ## Requirements
 
@@ -48,11 +50,9 @@ Inside Claude Code:
 
 ```
 /lvtest ~/Documents/resume.pdf            # backend (default)
-/lvtest fe ~/Documents/resume.pdf         # frontend
-/lvtest devops ~/Documents/resume.pdf     # DevOps / infrastructure
-/lvtest data ~/Documents/resume.pdf       # data engineering
-/lvtest devops en ~/Documents/resume.pdf  # force English (or `ko` for Korean)
+/lvtest be en ~/Documents/resume.pdf      # force English (or `ko` for Korean)
 /lvtest be                                # no resume file: describe your experience instead
+/lvtest devops ~/Documents/resume.pdf     # an add-on track, once its pack is installed
 /lvtest audit                             # measure grading consistency of the latest session
 ```
 
@@ -97,6 +97,21 @@ The interview ends when every axis reaches confidence 0.7, or at 25 questions, o
 
 Grading is the one step an LLM performs, so lvtest can measure how stable it is. `/lvtest audit` re-grades every answer of a finished session without seeing the original grades, and `lvtest audit` compares the two: exact-agreement rate, within-one-level rate, mean level difference, how many pass/fail decisions flipped, and whether the overall level stayed the same. The audit never modifies the session.
 
+## Add-on tracks
+
+A track is a pair of rubric files: `<track>.yaml` (Korean) and `en/<track>.yaml` (English). lvtest loads the built-in tracks from the plugin and any extra tracks from `~/.lvtest/rubrics/` (`$LVTEST_HOME/rubrics/`):
+
+```
+~/.lvtest/rubrics/
+├── devops.yaml
+└── en/
+    └── devops.yaml
+```
+
+Copy a pack there and the track appears in `lvtest tracks` and works with `/lvtest <track>`. Nothing else needs to change, and updating the plugin does not touch this folder. A pack cannot replace a built-in track.
+
+You can also write your own track this way; see [Development](#development).
+
 ## Privacy
 
 Everything stays on your machine. Resume text, your answers, sessions and reports are stored under `~/.lvtest/` (override with `LVTEST_HOME`). lvtest itself makes no network calls (uv downloads the Python dependencies on first run); the interview runs inside your Claude Code session, so your answers go to Claude like any other message you type.
@@ -110,14 +125,15 @@ uv run lvtest --help
 uv run lvtest tracks     # tracks and their axes
 ```
 
-Rubrics live in `src/lvtest/rubric/<track>.yaml` (Korean, the source) and `src/lvtest/rubric/en/<track>.yaml` (English).
+The built-in rubrics live in `src/lvtest/rubric/<track>.yaml` (Korean, the source) and `src/lvtest/rubric/en/<track>.yaml` (English).
 
-To add a track:
+To write a track:
 
-1. Write `src/lvtest/rubric/<track>.yaml` with exactly seven axes, and its translation `src/lvtest/rubric/en/<track>.yaml` with the same keys.
-2. Register its aliases in `TRACK_ALIASES` in `src/lvtest/rubric.py`.
+1. Copy `backend.yaml` and its English translation, and rewrite them with exactly seven axes. Both files must have the same axis keys.
+2. Set `track` to the file name and list the short names in `aliases`.
+3. Put the files in `~/.lvtest/rubrics/` (a personal or add-on track) or in `src/lvtest/rubric/` (a built-in track).
 
-The tests check that every track loads in every language and that the translations have the same structure.
+The tests check that every built-in track loads in every language and that the translations have the same structure.
 
 Design notes (Korean): [`docs/how-lvtest-was-built.md`](docs/how-lvtest-was-built.md), [`docs/superpowers/specs/2026-08-24-lvtest-design.md`](docs/superpowers/specs/2026-08-24-lvtest-design.md)
 

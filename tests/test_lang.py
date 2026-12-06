@@ -4,7 +4,7 @@ import pytest
 from lvtest import engine
 from lvtest.errors import LvtestError
 from lvtest.report import render_report
-from lvtest.rubric import available_tracks, load_rubric, resolve_lang
+from lvtest.rubric import builtin_tracks, load_rubric, resolve_lang
 from lvtest.scoring import compute_all, compute_overall
 from lvtest.session import load_session
 from tests.conftest import NOW, PROFILE, make_session
@@ -28,7 +28,7 @@ def test_resolve_lang_rejects_unknown():
     assert ei.value.extra["available"] == ["en", "ko"]
 
 
-@pytest.mark.parametrize("track", available_tracks())
+@pytest.mark.parametrize("track", builtin_tracks())
 def test_english_rubric_mirrors_the_korean_one(track):
     ko, en = load_rubric(track), load_rubric(track, "en")
     assert en.track == ko.track and en.version == ko.version
@@ -39,7 +39,7 @@ def test_english_rubric_mirrors_the_korean_one(track):
         assert {lv: len(v) for lv, v in a.levels.items()} == {lv: len(v) for lv, v in b.levels.items()}
 
 
-@pytest.mark.parametrize("track", available_tracks())
+@pytest.mark.parametrize("track", builtin_tracks())
 def test_english_rubric_contains_no_korean(track):
     en = load_rubric(track, "en")
     texts = [en.label, *en.levels.values(), *(s.goal for s in en.stages.values())]

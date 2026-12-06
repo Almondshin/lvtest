@@ -82,7 +82,7 @@ def test_load_rejects_rubric_whose_track_field_disagrees_with_its_filename(tmp_p
     from lvtest import rubric as rubric_mod
 
     data = _minimal_data()
-    data["track"] = "devops"
+    data["track"] = "mobile"
     path = tmp_path / "backend.yaml"
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     monkeypatch.setattr(rubric_mod, "rubric_path", lambda track, lang="ko": tmp_path / f"{track}.yaml")

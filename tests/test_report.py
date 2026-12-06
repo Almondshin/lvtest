@@ -88,7 +88,7 @@ def test_index_roundtrip_and_previous(isolated_home):
     assert len(load_index()) == 2 and load_index()[0]["overall"] == 9.9
     assert previous_entry(load_index(), b)["id"] == "a"
     assert previous_entry(load_index(), a) is None
-    other = _finished_session(id="c", created_at="2026-08-03T00:00:00+00:00", track="frontend")
+    other = _finished_session(id="c", created_at="2026-08-03T00:00:00+00:00", track="mobile")
     assert previous_entry(load_index(), other) is None
 
 

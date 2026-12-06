@@ -1,7 +1,7 @@
 [project]
 name = "lvtest"
-version = "0.3.0"
-description = "Resume-based developer level test — follow-up interview engine for backend, frontend, DevOps and data tracks"
+version = "0.4.0"
+description = "Resume-based developer level test — follow-up interview engine with a built-in backend track and add-on rubric packs"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"

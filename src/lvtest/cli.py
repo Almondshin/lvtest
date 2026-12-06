@@ -5,9 +5,9 @@ import typer
 
 from lvtest import __version__, engine
 from lvtest.errors import LvtestError
-from lvtest.rubric import DEFAULT_LANG, DEFAULT_TRACK, LANGS, TRACK_ALIASES, available_tracks
+from lvtest.rubric import DEFAULT_LANG, DEFAULT_TRACK, LANGS, available_tracks, track_aliases
 
-app = typer.Typer(add_completion=False, help="Resume-based developer level test engine (backend / frontend / devops / data)")
+app = typer.Typer(add_completion=False, help="Resume-based developer level test engine (backend built in; more tracks via rubric packs)")
 
 
 def _emit(obj) -> None:
@@ -55,7 +55,7 @@ def start(
     track: str = typer.Option(
         DEFAULT_TRACK,
         "--track",
-        help=f"Track {available_tracks()} · aliases {sorted(TRACK_ALIASES)}",
+        help=f"Track {available_tracks()} · aliases {sorted(track_aliases())}",
     ),
     lang: str = typer.Option(DEFAULT_LANG, "--lang", help=f"Rubric and report language {sorted(LANGS)}"),
     text: str | None = typer.Option(None, "--text", help="Self-introduction text used instead of a resume (- reads stdin)"),

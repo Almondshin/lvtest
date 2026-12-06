@@ -6,6 +6,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from lvtest.errors import LvtestError
+from lvtest.paths import lvtest_home
 
 BACKEND_AXIS_KEYS: list[str] = [
     "api_design",
@@ -17,59 +18,10 @@ BACKEND_AXIS_KEYS: list[str] = [
     "security",
 ]
 
-DEVOPS_AXIS_KEYS: list[str] = [
-    "iac_provisioning",
-    "cicd_delivery",
-    "container_orchestration",
-    "observability_incident",
-    "reliability_scaling",
-    "network_infra",
-    "security_compliance",
-]
-
-FRONTEND_AXIS_KEYS: list[str] = [
-    "component_design",
-    "state_data",
-    "rendering_perf",
-    "architecture_build",
-    "testing_quality",
-    "accessibility_ux",
-    "delivery_security",
-]
-
-DATA_AXIS_KEYS: list[str] = [
-    "data_modeling",
-    "pipeline_orchestration",
-    "streaming_realtime",
-    "processing_perf",
-    "data_quality",
-    "platform_ops",
-    "governance_security",
-]
-
 # 트랙이 달라도 축 개수는 7로 고정한다 — 25문항 안에서 축당 확신도를 채울 수 있는 상한이다.
 AXIS_COUNT = 7
 
 DEFAULT_TRACK = "backend"
-
-# 사용자가 /lvtest 에 쓰는 별칭 -> 루브릭 파일 이름
-TRACK_ALIASES: dict[str, str] = {
-    "backend": "backend",
-    "be": "backend",
-    "server": "backend",
-    "devops": "devops",
-    "ops": "devops",
-    "infra": "devops",
-    "sre": "devops",
-    "frontend": "frontend",
-    "fe": "frontend",
-    "front": "frontend",
-    "web": "frontend",
-    "data": "data",
-    "de": "data",
-    "dataeng": "data",
-    "data-engineering": "data",
-}
 
 DEFAULT_LANG = "ko"
 
@@ -91,24 +43,70 @@ def resolve_lang(lang: str | None) -> str:
     return key
 
 
+def builtin_rubric_dir() -> Path:
+    return Path(__file__).parent / "rubric"
+
+
+def pack_rubric_dir() -> Path:
+    """추가 트랙(루브릭 팩)을 두는 곳. 내장 디렉터리와 같은 구조다: <track>.yaml, <lang>/<track>.yaml"""
+    return lvtest_home() / "rubrics"
+
+
+def _rubric_dirs() -> list[Path]:
+    # 내장이 먼저다 — 팩이 내장 트랙을 덮어쓸 수 없다.
+    return [builtin_rubric_dir(), pack_rubric_dir()]
+
+
+def _track_files() -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    for base in _rubric_dirs():
+        if not base.is_dir():
+            continue
+        for path in sorted(base.glob("*.yaml")):
+            found.setdefault(path.stem.lower(), path)
+    return found
+
+
+def builtin_tracks() -> list[str]:
+    return sorted(p.stem.lower() for p in builtin_rubric_dir().glob("*.yaml"))
+
+
 def available_tracks() -> list[str]:
-    return sorted(set(TRACK_ALIASES.values()))
+    return sorted(_track_files())
+
+
+def track_aliases() -> dict[str, str]:
+    """사용자가 /lvtest 에 쓰는 별칭 -> 트랙 이름. 별칭은 각 루브릭 파일의 `aliases` 에 적는다."""
+    files = _track_files()
+    aliases: dict[str, str] = {name: name for name in files}
+    for name, path in files.items():
+        try:
+            declared = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("aliases") or []
+        except (yaml.YAMLError, OSError, AttributeError):
+            continue  # 깨진 파일은 load_rubric 이 invalid_rubric 으로 알린다
+        if not isinstance(declared, list):
+            continue
+        for alias in declared:
+            aliases.setdefault(str(alias).strip().lower(), name)
+    return aliases
 
 
 def resolve_track(track: str | None) -> str:
-    """별칭('be', 'infra', ...)을 루브릭 트랙 이름으로 바꾼다. 빈 값은 기본 트랙."""
+    """별칭('be', 'server', ...)을 루브릭 트랙 이름으로 바꾼다. 빈 값은 기본 트랙."""
     key = (track or "").strip().lower()
     if not key:
         return DEFAULT_TRACK
-    if key not in TRACK_ALIASES:
+    aliases = track_aliases()
+    if key not in aliases:
         raise LvtestError(
             "unknown_track",
-            f"unknown track '{track}'; use one of {available_tracks()} "
-            f"(aliases: {sorted(TRACK_ALIASES)})",
+            f"track '{track}' is not installed; installed tracks: {available_tracks()} "
+            f"(aliases: {sorted(aliases)}). Additional tracks are rubric packs placed in {pack_rubric_dir()}",
             track=track,
             available=available_tracks(),
+            pack_dir=str(pack_rubric_dir()),
         )
-    return TRACK_ALIASES[key]
+    return aliases[key]
 
 
 class Stage(BaseModel):
@@ -168,8 +166,11 @@ class Rubric(BaseModel):
 
 
 def rubric_path(track: str, lang: str = DEFAULT_LANG) -> Path:
-    base = Path(__file__).parent / "rubric"
-    return base / f"{track}.yaml" if lang == DEFAULT_LANG else base / lang / f"{track}.yaml"
+    rel = Path(f"{track}.yaml") if lang == DEFAULT_LANG else Path(lang) / f"{track}.yaml"
+    for base in _rubric_dirs():
+        if (base / rel).exists():
+            return base / rel
+    return builtin_rubric_dir() / rel
 
 
 def parse_rubric(data: dict) -> Rubric:
@@ -199,7 +200,10 @@ def load_rubric(track: str | None = DEFAULT_TRACK, lang: str | None = DEFAULT_LA
             lang=lang,
             available=available_tracks(),
         )
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as e:
+        raise LvtestError("invalid_rubric", f"rubric file {path.name} is not valid YAML: {e}", track=track) from e
     rubric = parse_rubric(data)
     if rubric.track != track:
         raise LvtestError(

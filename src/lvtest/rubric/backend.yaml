@@ -1,6 +1,7 @@
 version: "1"
 track: backend
 label: 백엔드
+aliases: [be, server]
 levels:
   1: 입문
   2: 주니어
