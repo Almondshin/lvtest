@@ -59,10 +59,12 @@ def start(
     ),
     lang: str = typer.Option(DEFAULT_LANG, "--lang", help=f"Rubric and report language {sorted(LANGS)}"),
     text: str | None = typer.Option(None, "--text", help="Self-introduction text used instead of a resume (- reads stdin)"),
+    questions: int | None = typer.Option(None, "--questions", help="Question limit for this session, 7-25 (default 25)"),
+    followups: bool = typer.Option(True, "--followups/--no-followups", help="Ask follow-up questions on each topic"),
 ) -> None:
     if text == "-":
         text = sys.stdin.read()
-    _run(engine.start, resume_path, track, lang=lang, text=text)
+    _run(engine.start, resume_path, track, lang=lang, text=text, max_questions=questions, followups=followups)
 
 
 @app.command(help="Store the per-axis profile JSON written by Claude (--json - reads stdin)")

@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.Almondshin/lvtest -->
 
-[한국어](README.ko.md)
+**English** | [한국어](README.ko.md)
 
 lvtest interviews you on your own resume. It runs as a Claude Code plugin (`/lvtest`) or as an MCP server for any MCP client. It asks follow-up questions the way an interviewer would, grades seven competency axes from 1 to 5 against a fixed rubric, and reports an overall level from L1 (Entry) to L5 (Staff).
 
@@ -83,10 +83,11 @@ Ask in plain words. Name the track and the language if you want something other 
 | "Frontend level test with /Users/me/resume.pdf" | frontend |
 | "DevOps level test in English, resume at /Users/me/resume.pdf" | devops, English |
 | "Data engineering level test, I don't have a resume file" | data; you describe your experience instead |
+| "Backend level test, 10 questions, no follow-ups, /Users/me/resume.pdf" | a short session (see [Session length](#session-length)) |
 | "Audit the grading of my last level test" | grading consistency audit |
 | "Show my level test history" | past sessions |
 
-Give the resume as a full path: the server reads the file from your disk. If your client lists MCP prompts, the `lvtest` prompt does the same with `track`, `lang` and `resume_path` arguments.
+Give the resume as a full path: the server reads the file from your disk. If your client lists MCP prompts, the `lvtest` prompt does the same with `track`, `lang`, `resume_path`, `questions` and `followups` arguments.
 
 The server exposes 14 tools. The model reads the procedure from `lvtest_guide` and then drives the interview with `lvtest_start`, `lvtest_profile`, `lvtest_next`, `lvtest_ask`, `lvtest_grade` and `lvtest_finish`; `lvtest_report` returns the full report, `lvtest_transcript` and `lvtest_audit` run the audit, and `lvtest_tracks`, `lvtest_status`, `lvtest_history` and `lvtest_sessions` are for looking things up. Your client will ask you to approve the tools on first use.
 
@@ -99,6 +100,8 @@ The server exposes 14 tools. The model reads the procedure from `lvtest_guide` a
 /lvtest data ~/Documents/resume.pdf       # data engineering
 /lvtest devops en ~/Documents/resume.pdf  # force English (or `ko` for Korean)
 /lvtest be                                # no resume file: describe your experience instead
+/lvtest be 10 ~/Documents/resume.pdf      # at most 10 questions
+/lvtest fe 15 nofollow ~/resume.pdf       # 15 questions, no follow-up questions
 /lvtest audit                             # measure grading consistency of the latest session
 ```
 
@@ -107,7 +110,22 @@ The server exposes 14 tools. The model reads the procedure from `lvtest_guide` a
 - **No resume**: omit the path and you are asked to paste your resume text or describe your experience in a few sentences. That text is used in place of the resume.
 - During the interview you can answer "I don't know", "skip", or "stop".
 
-A session takes about 15–22 questions (25 at most). The report is written to `~/.lvtest/reports/` as Markdown, and the next session on the same track is compared with it.
+### Session length
+
+Before the first question you are asked two things, so a session does not have to be long:
+
+| Setting | Choices | Default |
+|---|---|---|
+| Number of questions | any number from 7 to 25 — for example 10, 15, 20 | 25 |
+| Follow-up questions | on / off | on |
+
+- **Number of questions** is an upper limit. The interview still ends earlier when every axis is settled. Every one of the seven axes gets at least one question, however small the limit.
+- **Follow-up questions off** means one question per topic: no "why" and "what if" follow-ups on the same topic. Such a session has at most 14 questions.
+- Shorter sessions are less certain. The report shows the confidence per axis and states the settings that were used.
+
+Say "default" to skip the choice, or give it up front (`/lvtest be 10 nofollow …`, or "10 questions, no follow-ups" over MCP) and you are not asked.
+
+With the defaults a session takes about 15–22 questions. The report is written to `~/.lvtest/reports/` as Markdown, and the next session on the same track is compared with it.
 
 ## How it works
 
@@ -125,7 +143,7 @@ One turn:
 3. You answer.
 4. Claude grades the answer against the anchors and submits it with `lvtest grade`; the CLI validates it and decides whether to continue.
 
-Depth stages: S1 experience → S2 rationale and alternatives → S3 trade-offs and limits → S4 changed conditions. If an answer clears the stage, the next question digs deeper on the same topic; otherwise the interview moves to another axis.
+Depth stages: S1 experience → S2 rationale and alternatives → S3 trade-offs and limits → S4 changed conditions. If an answer clears the stage, the next question digs deeper on the same topic; otherwise the interview moves to another axis. With follow-up questions off, every question stays at S1.
 
 Scoring:
 
@@ -137,7 +155,7 @@ overall     = mean of the axis scores (equal weight)
 level       = floor(overall + 0.5), clamped to 1..5
 ```
 
-The interview ends when every axis reaches confidence 0.7, or at 25 questions, or when you stop.
+The interview ends when every axis reaches confidence 0.7, or at the question limit (25 unless you chose fewer), or when you stop.
 
 ### Grading consistency audit
 

@@ -1,6 +1,6 @@
 [project]
 name = "lvtest"
-version = "0.6.0"
+version = "0.7.0"
 description = "Resume-based developer level test: an MCP server and CLI that interview you on your own resume and grade 7 axes against a fixed rubric"
 readme = "README.md"
 license = "MIT"

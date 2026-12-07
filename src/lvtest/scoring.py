@@ -8,6 +8,7 @@ from lvtest.rubric import Rubric
 
 CONFIDENCE_THRESHOLD = 0.7
 MAX_QUESTIONS = 25
+MIN_QUESTIONS = 7  # 축마다 최소 한 문항
 MAX_THREADS_PER_AXIS = 2
 
 
@@ -76,7 +77,7 @@ def compute_overall(stats: dict[str, AxisStats]) -> Overall:
 
 
 def termination_reason(session: Session, stats: dict[str, AxisStats]) -> str | None:
-    if session.question_no >= MAX_QUESTIONS:
+    if session.question_no >= session.max_questions:
         return "max"
     if all(s.confirmed for s in stats.values()):
         return "done"

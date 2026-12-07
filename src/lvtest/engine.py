@@ -16,7 +16,7 @@ from lvtest.models import Grade, Thread, Turn
 from lvtest.report import (
     build_comparison, index_entry, load_index, previous_entry, render_report, report_path_for, upsert_index,
 )
-from lvtest.scoring import MAX_QUESTIONS, AxisStats, compute_all, compute_overall, termination_reason
+from lvtest.scoring import MAX_QUESTIONS, MIN_QUESTIONS, AxisStats, compute_all, compute_overall, termination_reason
 from lvtest.selector import choose_next
 
 RESUME_WARN_CHARS = 8000
@@ -56,8 +56,19 @@ def start(
     session_id: str | None = None,
     lang: str | None = None,
     text: str | None = None,
+    max_questions: int | None = None,
+    followups: bool = True,
 ) -> dict:
     lang = resolve_lang(lang)
+    if max_questions is None:
+        max_questions = MAX_QUESTIONS
+    if isinstance(max_questions, bool) or not isinstance(max_questions, int) or not MIN_QUESTIONS <= max_questions <= MAX_QUESTIONS:
+        raise LvtestError(
+            "invalid_input",
+            f"the question limit must be a whole number from {MIN_QUESTIONS} to {MAX_QUESTIONS}",
+            min=MIN_QUESTIONS,
+            max=MAX_QUESTIONS,
+        )
     rubric = load_rubric(track, lang)
     track = rubric.track  # 별칭('be', 'infra', ...)을 세션에는 정규화된 이름으로 남긴다
     has_text = text is not None and bool(text.strip())
@@ -94,6 +105,8 @@ def start(
         rubric_version=rubric.version,
         resume=ResumeInfo(path=path_str, sha256=sha, text=text, chars=len(text), source=source),
         avoid_questions=avoid,
+        max_questions=max_questions,
+        followups=bool(followups),
     )
     save_session(session)
     return {
@@ -104,6 +117,8 @@ def start(
         "resume_source": source,
         "resume_text": text,
         "resume_chars": len(text),
+        "max_questions": session.max_questions,
+        "followups": session.followups,
         "warnings": warnings,
         "axes": _axes_payload(rubric),
         "avoid_questions": [a.model_dump() for a in avoid],
@@ -140,7 +155,7 @@ def profile(session_id: str, data: dict) -> dict:
 def _progress(session: Session, stats: dict[str, AxisStats]) -> dict:
     return {
         "question_no": session.question_no,
-        "max_questions": MAX_QUESTIONS,
+        "max_questions": session.max_questions,
         "axes_confirmed": sum(1 for s in stats.values() if s.confirmed),
         "axes_total": len(stats),
     }
@@ -235,7 +250,10 @@ def _record_grade(session: Session, rubric: Rubric, thread: Thread, turn: Turn, 
     turn.answer = answer
     pass_level = rubric.stages[turn.stage].pass_level
     passed = g.answer_kind == "answered" and g.level_evidence >= pass_level
-    if passed and thread.stage < 4:
+    # 아직 한 번도 묻지 않은 축마다 한 문항씩은 남겨 둔다 — 상한이 작아도 모든 축을 다루기 위해서다.
+    untouched = len(set(rubric.axis_keys) - {t.axis for t in session.threads})
+    room = session.max_questions - session.question_no > untouched
+    if passed and thread.stage < 4 and session.followups and room:
         thread.stage += 1
         thread_status = "continue"
     else:
@@ -302,6 +320,7 @@ def status(session_id: str) -> dict:
         "last_question": last.question if last else None,
         "last_question_axis": last_axis,
         "end_reason": session.end_reason,
+        "followups": session.followups,
         "progress": _progress(session, stats),
         "session_summary": {
             "question_no": session.question_no,

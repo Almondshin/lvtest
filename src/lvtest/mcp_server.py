@@ -72,7 +72,9 @@ def build_server() -> MCPServer:
         description=(
             "Create an interview session. Pass exactly one of resume_path (absolute path to a pdf/docx/md/txt resume "
             "on this machine) or text (the user's resume text or self-introduction, verbatim). "
-            "track defaults to backend; lang is 'ko' or 'en'. Returns session_id, resume_text and the track's axes."
+            "track defaults to backend; lang is 'ko' or 'en'. max_questions (7-25, default 25) caps the length of the "
+            "interview; followups=false asks one question per topic with no follow-ups. "
+            "Returns session_id, resume_text and the track's axes."
         )
     )
     def lvtest_start(
@@ -80,8 +82,10 @@ def build_server() -> MCPServer:
         text: str | None = None,
         track: str | None = None,
         lang: str | None = None,
+        max_questions: int | None = None,
+        followups: bool = True,
     ) -> dict:
-        return _call(engine.start, resume_path, track, lang=lang, text=text)
+        return _call(engine.start, resume_path, track, lang=lang, text=text, max_questions=max_questions, followups=followups)
 
     @server.tool(
         description=(
@@ -162,12 +166,14 @@ def build_server() -> MCPServer:
         title="Start a level test",
         description="Run a resume-based developer level test. All arguments are optional.",
     )
-    def lvtest_prompt(track: str = "", lang: str = "", resume_path: str = "") -> str:
+    def lvtest_prompt(track: str = "", lang: str = "", resume_path: str = "", questions: str = "", followups: str = "") -> str:
         request = [
             "Run an lvtest level test with me, following the procedure below.",
             f"Track: {track or 'backend (default)'}",
             f"Language: {lang or 'the language I am writing in'}",
             f"Resume: {resume_path or 'no file — ask me to describe my experience'}",
+            f"Number of questions: {questions or 'ask me'}",
+            f"Follow-up questions: {followups or 'ask me'}",
         ]
         return "\n".join(request) + "\n\n---\n\n" + guide_text()
 

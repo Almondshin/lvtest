@@ -9,12 +9,13 @@ Every tool returns one JSON object. If it has an `error` key the call failed; ha
 - **Track**: `backend` (default; aliases `be`, `server`), `frontend` (`fe`, `front`, `web`), `devops` (`ops`, `infra`, `sre`) or `data` (`de`, `dataeng`, `data-engineering`). `lvtest_tracks` lists the tracks with their axes, including any custom track the user installed. One session covers one track.
 - **Language**: `ko` or `en`. If the user did not choose, use the language they are writing in: Korean → `ko`, anything else → `en`. The session language decides the language of everything the user sees: questions, short replies, the summary and the report. When it is `ko`, use polite Korean (존댓말).
 - **Resume**: a file path (pdf, docx, md, txt) or no file at all.
-- Do not ask which track to use; start right away. One exception: if the track is the default and the `resume_text` returned by `lvtest_start` is clearly a resume for another track,, ask once whether to switch, and if the user agrees start a new session on that track.
+- **Length**: `max_questions` (7–25, default 25) and `followups` (default on). If the user stated neither, ask once, in one message, before starting: "How long should this be? Number of questions: 10 (short) / 15 / 20 / 25 (full, default). Follow-up questions: on (default) or off. Just say 'default' for 25 with follow-ups." Anything they leave out keeps its default. If they pick fewer than 15 questions or turn follow-ups off, say in one short clause that the session is shorter but the level is less certain.
+- Do not ask which track to use. One exception: if the track is the default and the `resume_text` returned by `lvtest_start` is clearly a resume for another track,, ask once whether to switch, and if the user agrees start a new session on that track.
 
 ## 1. Start
 
-- With a file: `lvtest_start(resume_path=<absolute path>, track=…, lang=…)`.
-- Without a file: ask once — "Paste your resume text, or describe your experience in a few sentences: your role, years of experience, and two or three projects with what you personally built." — then `lvtest_start(text=<their reply, verbatim>, track=…, lang=…)`. Do not add to, summarize or improve their text.
+- With a file: `lvtest_start(resume_path=<absolute path>, track=…, lang=…, max_questions=…, followups=…)`.
+- Without a file: ask once — "Paste your resume text, or describe your experience in a few sentences: your role, years of experience, and two or three projects with what you personally built." — then `lvtest_start(text=<their reply, verbatim>, track=…, lang=…, max_questions=…, followups=…)`. Do not add to, summarize or improve their text.
 - If `warnings` is not empty, tell the user in one line. If an unfinished session exists, ask whether to continue it; to continue, call `lvtest_status` and follow section 4.
 - Read `resume_text`. Do not repeat the resume back to the user.
 - `resume_source` is `file` or `text`. When it is `text`, say "you mentioned …" instead of "your resume says …".
@@ -31,7 +32,7 @@ From `resume_text`, extract hooks for each of the 7 axes: **claims the resume ac
 
 Then tell the user the interview is starting:
 
-> I've read your resume. I'll now ask questions across 7 <track> competency axes. Answer as you would in a real interview. You can say "I don't know" if you don't know, or "skip" to move on. Say "stop" to end early. You'll get the full result at the end.
+> I've read your resume. I'll now ask up to <max_questions> questions across 7 <track> competency axes. Answer as you would in a real interview. You can say "I don't know" if you don't know, or "skip" to move on. Say "stop" to end early. You'll get the full result at the end.
 
 ## 3. Question loop
 
@@ -46,7 +47,7 @@ Then tell the user the interview is starting:
 - If `thread` is not empty this is a follow-up. Build on the previous answer (`thread[-1].quote`).
 - Avoid the same angle as any question in `avoid`.
 - No leading questions that contain the answer. No hints.
-- Output: a progress line `[N/25 · confirmed M/7]` (N = `progress.question_no + 1`, M = `progress.axes_confirmed`), then the question on the next line.
+- Output: a progress line `[N/MAX · confirmed M/7]` (N = `progress.question_no + 1`, MAX = `progress.max_questions`, M = `progress.axes_confirmed`), then the question on the next line.
 
 **3-3.** `lvtest_ask(session_id, question=<the question, without the progress line>)`. When it succeeds, **end your turn and wait for the user's answer.** Do not add explanations or encouragement.
 
@@ -114,7 +115,7 @@ The audit never changes the session or the report.
 | `error.code` | What to do |
 |---|---|
 | `resume_unreadable` | Relay the message and suggest converting the resume to md, or starting without a file. Stop. |
-| `invalid_input` | `lvtest_start` needs exactly one of `resume_path` or `text`. Fix and retry. |
+| `invalid_input` | `lvtest_start` needs exactly one of `resume_path` or `text`, and `max_questions` must be 7–25. Fix as the message says and retry. |
 | `invalid_profile` / `invalid_audit` | Fix the items listed in `fields` and retry. |
 | `invalid_grade` | Fix `fields` and retry; after 2 failures use `ungradable=true`. |
 | `invalid_state` | The flow is out of sync. Recover with `lvtest_status`. |

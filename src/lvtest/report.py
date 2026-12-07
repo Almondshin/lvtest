@@ -8,7 +8,7 @@ from lvtest.errors import LvtestError
 from lvtest.models import Session, Thread, Turn
 from lvtest.paths import reports_dir
 from lvtest.rubric import Rubric
-from lvtest.scoring import CONFIDENCE_THRESHOLD, AxisStats, Overall, level_from_overall
+from lvtest.scoring import CONFIDENCE_THRESHOLD, MAX_QUESTIONS, AxisStats, Overall, level_from_overall
 
 # 리포트 문구. 키는 두 언어가 정확히 같아야 한다(tests/test_lang.py 가 확인).
 STRINGS: dict[str, dict[str, str]] = {
@@ -24,6 +24,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "end_exhausted": "질문 소진 (축당 주제 상한 도달)",
         "end_max": "문항 상한 도달",
         "end_user_stop": "사용자 중단",
+        "settings": "설정: 문항 상한 {max} · 꼬리 질문 {followups}",
+        "followups_on": "포함",
+        "followups_off": "제외 (주제마다 한 문항만 물어 깊이 판정이 덜 정밀함)",
         "undetermined": "> 미확정 축 (채점된 답변 없음): ",
         "low_confidence": "> 확신 부족 축 ({threshold} 미만): ",
         "axes_heading": "## 축별 결과",
@@ -60,6 +63,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "end_exhausted": "no questions left (topic limit per axis reached)",
         "end_max": "question limit reached",
         "end_user_stop": "stopped by user",
+        "settings": "Settings: question limit {max} · follow-up questions {followups}",
+        "followups_on": "on",
+        "followups_off": "off (one question per topic, so depth is judged less precisely)",
         "undetermined": "> Undetermined axes (no graded answers): ",
         "low_confidence": "> Low-confidence axes (below {threshold}): ",
         "axes_heading": "## Results by Axis",
@@ -243,6 +249,11 @@ def render_report(
     exhausted = session.end_reason == "done" and bool(low or overall.undetermined)
     reason = T["end_exhausted"] if exhausted else T.get(f"end_{session.end_reason}", session.end_reason or "—")
     L.append(T["end_line"].format(reason=reason, n=session.question_no, version=session.rubric_version))
+    if session.max_questions != MAX_QUESTIONS or not session.followups:
+        L.append("")
+        L.append(T["settings"].format(
+            max=session.max_questions, followups=T["followups_on" if session.followups else "followups_off"]
+        ))
     if overall.undetermined:
         L.append("")
         L.append(T["undetermined"] + ", ".join(name[k] for k in overall.undetermined))

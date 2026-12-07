@@ -70,6 +70,8 @@ class Session(BaseModel):
     finished: str | None = None
     summary: str | None = None
     avoid_questions: list[AvoidQuestion] = Field(default_factory=list)
+    max_questions: int = 25  # 이 세션의 문항 상한 (start 에서 정한다)
+    followups: bool = True  # False 면 꼬리 질문 없이 주제마다 한 문항만 묻는다
 
     @property
     def question_no(self) -> int:

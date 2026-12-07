@@ -43,6 +43,7 @@ Read the arguments after `/lvtest` like this:
   The user may also have custom tracks installed; treat any other first token that is not a language token, not `audit` and not a file path as a track token and let the CLI decide whether it is valid.
 
 - A language token `en` or `ko` (or `--lang en`) selects the language. If none is given, use the language the user is writing in: Korean → `ko`, anything else → `en`.
+- A bare number from 7 to 25 (or `--questions 10`) sets the question limit. `nofollow` (or `--no-followups`, "꼬리질문 없이") turns follow-up questions off.
 - The remaining token is the resume path. It is optional (see step 1).
 
 ```
@@ -50,6 +51,7 @@ Read the arguments after `/lvtest` like this:
 /lvtest fe ~/resume.pdf          → track=frontend
 /lvtest devops en ~/resume.pdf   → track=devops, lang=en
 /lvtest data                     → track=data, no resume file
+/lvtest fe 10 nofollow ~/cv.pdf  → track=frontend, 10 questions, no follow-ups
 ```
 
 Tracks have **different axes, and reports and history comparison are isolated per track**. One session covers one track.
@@ -58,20 +60,24 @@ Tracks have **different axes, and reports and history comparison are isolated pe
 The session language (`lang`) decides the language of everything the user sees: your questions, your short replies, the summary and the report. The CLI returns rubric text in that language. Examples in this document are written in English; when `lang` is `ko`, say the same thing in polite Korean (존댓말).
 
 1. Run `uv --version`. If it is missing, tell the user "uv is required: `curl -LsSf https://astral.sh/uv/install.sh | sh`" and stop.
-2. Do not ask which track to use; start right away. One exception: if the track is the default (`be`) and the `resume_text` returned by `start` is clearly a resume for another track,, ask one line — "This looks like a DevOps resume. Shall I run `/lvtest devops <path>` instead?" — wait for the answer, and if the user agrees, abandon that session and `start` again.
+2. **Length.** If the user gave neither a question count nor a follow-up preference, ask once, in one message, before starting:
+   > How long should this be? **Number of questions**: 10 (short) / 15 / 20 / 25 (full, default). **Follow-up questions**: on (default) or off. Just say "default" for 25 with follow-ups.
+
+   Use what they answer; anything they leave out keeps its default. If they gave one of the two in the arguments, do not ask about the other — use its default. Fewer questions and no follow-ups make the session shorter but the level less certain; say so in one short clause only if they pick fewer than 15 or turn follow-ups off.
+3. Do not ask which track to use. One exception: if the track is the default (`be`) and the `resume_text` returned by `start` is clearly a resume for another track,, ask one line — "This looks like a DevOps resume. Shall I run `/lvtest devops <path>` instead?" — wait for the answer, and if the user agrees, abandon that session and `start` again.
 
 ### 1. Start the session
 
 With a resume file (make the path absolute):
 
 ```bash
-uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest start <resume path> --track <track> --lang <ko|en>
+uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest start <resume path> --track <track> --lang <ko|en> --questions <7-25> [--no-followups]
 ```
 
 Without a resume file: ask the user once — "Paste your resume text, or describe your experience in a few sentences: your role, years of experience, and two or three projects with what you personally built." — and pass their reply **verbatim** as the text. Do not add, summarize or improve it.
 
 ```bash
-uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest start --track <track> --lang <ko|en> --text - <<'TEXT'
+uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest start --track <track> --lang <ko|en> --questions <7-25> [--no-followups] --text - <<'TEXT'
 <the user's reply, verbatim>
 TEXT
 ```
@@ -106,7 +112,7 @@ Rules:
 - If the resume is longer than 8,000 characters (shown in `warnings`), focus on the key projects.
 
 After profiling, tell the user the interview is starting:
-> I've read your resume. I'll now ask questions across 7 <track> competency axes. Answer as you would in a real interview. You can say "I don't know" if you don't know, or "skip" to move on. Say "stop" to end early. You'll get the full result at the end.
+> I've read your resume. I'll now ask up to <max_questions> questions across 7 <track> competency axes. Answer as you would in a real interview. You can say "I don't know" if you don't know, or "skip" to move on. Say "stop" to end early. You'll get the full result at the end.
 
 ### 3. Question loop
 
@@ -127,13 +133,13 @@ uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest next <id>
 - If `thread` is not empty this is a follow-up in the same thread. Build on the previous answer (`thread[-1].quote`): "You mentioned X — …".
 - Avoid the same angle as any question listed in `avoid`.
 - No leading questions that contain the answer. No hints.
-- Output format: a progress line first — `[N/25 · confirmed M/7]` (N = `progress.question_no + 1`, M = `progress.axes_confirmed`) — then the question on the next line.
+- Output format: a progress line first — `[N/MAX · confirmed M/7]` (N = `progress.question_no + 1`, MAX = `progress.max_questions`, M = `progress.axes_confirmed`) — then the question on the next line.
 
 **3-3. Record the question and end the turn**
 
 ```bash
 uv run --directory "${CLAUDE_PLUGIN_ROOT}" lvtest ask <id> --question - <<'TEXT'
-<the question text — without the [N/25 · confirmed M/7] progress line>
+<the question text — without the progress line>
 TEXT
 ```
 
@@ -164,7 +170,7 @@ JSON
 ```
 
 Grading criteria:
-- `level_evidence` 1–5: the level the answer **demonstrated** — which level's anchor sentences it is closest to. Judge by **depth of understanding and first-hand experience**, not by the names of technologies mentioned. If it clears this `stage`'s `pass_level`, a follow-up question comes next.
+- `level_evidence` 1–5: the level the answer **demonstrated** — which level's anchor sentences it is closest to. Judge by **depth of understanding and first-hand experience**, not by the names of technologies mentioned. If it clears this `stage`'s `pass_level`, a follow-up question comes next (unless follow-ups are off or the remaining questions are needed for axes not asked yet).
 - `strength` 0–1:
   - 0.2–0.4: vague or generic, hearsay, or does not address the question
   - 0.5–0.7: concrete but partial, or technically inaccurate in places
@@ -235,7 +241,7 @@ The audit never changes the session or the report.
 | `error.code` | What to do |
 |---|---|
 | `resume_unreadable` | Relay the message in the session language and suggest converting the resume to md, or starting without a file. Stop. |
-| `invalid_input` | `start` needs exactly one of a resume path or `--text`. Fix the arguments and retry. |
+| `invalid_input` | `start` needs exactly one of a resume path or `--text`, and `--questions` must be 7–25. Fix the arguments as the message says and retry. |
 | `invalid_json` | The JSON you built is broken. Fix and retry. |
 | `invalid_profile` | Fix the axes listed in `fields` and retry. |
 | `invalid_grade` | Fix `fields` and retry; after 2 failures use `--ungradable`. |

@@ -1,6 +1,6 @@
 # lvtest — 이력서 기반 개발자 레벨테스트
 
-[English](README.md)
+[English](README.md) | **한국어**
 
 lvtest는 본인 이력서를 바탕으로 인터뷰합니다. Claude Code 플러그인(`/lvtest`)으로도, 다른 MCP 클라이언트에서 쓰는 MCP 서버로도 실행됩니다. 면접관처럼 **꼬리 질문**을 이어가며 역량 7개 축을 고정된 루브릭에 따라 1~5점으로 채점하고, 종합 레벨(L1 입문 ~ L5 스태프)을 알려 줍니다.
 
@@ -81,10 +81,11 @@ claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvt
 | "/Users/me/resume.pdf로 프런트엔드 레벨테스트" | 프런트엔드 |
 | "데브옵스 레벨테스트 영어로, 이력서는 /Users/me/resume.pdf" | 데브옵스, 영어 |
 | "데이터 엔지니어링 레벨테스트, 이력서 파일은 없어" | 데이터. 경력을 직접 설명합니다 |
+| "백엔드 레벨테스트 10문항, 꼬리질문 없이, /Users/me/resume.pdf" | 짧은 세션 ([세션 길이](#세션-길이) 참고) |
 | "지난 레벨테스트 채점 일관성 감사해 줘" | 채점 일관성 감사 |
 | "레벨테스트 기록 보여 줘" | 지난 세션 목록 |
 
-이력서는 전체 경로로 알려 주세요. 서버가 사용자 디스크에서 파일을 읽습니다. 클라이언트가 MCP 프롬프트 목록을 보여 주면 `lvtest` 프롬프트에 `track`, `lang`, `resume_path`를 넣어 시작할 수도 있습니다.
+이력서는 전체 경로로 알려 주세요. 서버가 사용자 디스크에서 파일을 읽습니다. 클라이언트가 MCP 프롬프트 목록을 보여 주면 `lvtest` 프롬프트에 `track`, `lang`, `resume_path`, `questions`, `followups`를 넣어 시작할 수도 있습니다.
 
 서버는 도구 14개를 제공합니다. 모델은 `lvtest_guide`에서 절차를 읽고 `lvtest_start`, `lvtest_profile`, `lvtest_next`, `lvtest_ask`, `lvtest_grade`, `lvtest_finish`로 인터뷰를 진행합니다. `lvtest_report`는 전체 리포트를 돌려주고, `lvtest_transcript`와 `lvtest_audit`은 감사에 쓰이며, `lvtest_tracks`, `lvtest_status`, `lvtest_history`, `lvtest_sessions`는 조회용입니다. 처음 쓸 때 클라이언트가 도구 사용 승인을 묻습니다.
 
@@ -97,6 +98,8 @@ claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvt
 /lvtest data ~/Documents/resume.pdf       # 데이터 엔지니어링
 /lvtest devops en ~/Documents/resume.pdf  # 영어로 진행 (한국어는 ko)
 /lvtest be                                # 이력서 파일 없이: 경력을 직접 설명
+/lvtest be 10 ~/Documents/resume.pdf      # 최대 10문항
+/lvtest fe 15 nofollow ~/resume.pdf       # 15문항, 꼬리 질문 없이
 /lvtest audit                             # 최근 세션의 채점 일관성 측정
 ```
 
@@ -105,7 +108,22 @@ claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvt
 - **이력서 없이**: 경로를 생략하면 이력서 본문을 붙여 넣거나 경력을 몇 문장으로 설명해 달라고 묻고, 그 내용을 이력서 대신 씁니다.
 - 인터뷰 중에는 "모르겠다", "넘어가자", "종료"라고 답할 수 있습니다.
 
-한 세션은 15~22문항 정도이고 최대 25문항입니다. 리포트는 `~/.lvtest/reports/`에 마크다운으로 저장되고, 같은 트랙을 다시 응시하면 지난 결과와 비교합니다.
+### 세션 길이
+
+문항이 많으면 답하다 지치므로, 첫 질문 전에 두 가지를 묻습니다.
+
+| 설정 | 선택지 | 기본값 |
+|---|---|---|
+| 문항 수 | 7~25 사이의 수. 예: 10, 15, 20 | 25 |
+| 꼬리 질문 | 포함 / 제외 | 포함 |
+
+- **문항 수**는 상한입니다. 모든 축의 판정이 끝나면 그 전에도 끝납니다. 상한이 작아도 7개 축은 각각 한 문항 이상 묻습니다.
+- **꼬리 질문 제외**는 주제마다 한 문항만 묻는다는 뜻입니다. 같은 주제에서 "왜"와 "조건이 바뀌면"을 더 묻지 않습니다. 이 경우 최대 14문항입니다.
+- 세션이 짧을수록 판정의 확신도가 낮아집니다. 리포트에 축별 확신도와 사용한 설정이 적힙니다.
+
+"기본으로"라고 답하면 기본값으로 시작합니다. 처음부터 함께 말하면(`/lvtest be 10 nofollow …`, MCP에서는 "10문항, 꼬리질문 없이") 묻지 않습니다.
+
+기본값으로는 한 세션이 15~22문항 정도입니다. 리포트는 `~/.lvtest/reports/`에 마크다운으로 저장되고, 같은 트랙을 다시 응시하면 지난 결과와 비교합니다.
 
 ## 동작 방식
 
@@ -123,7 +141,7 @@ claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvt
 3. 사용자가 답합니다.
 4. Claude가 답변을 기준에 대조해 채점하고 `lvtest grade`로 넘깁니다. CLI가 검증하고 계속할지 정합니다.
 
-깊이 단계는 S1 경험 → S2 근거·대안 → S3 트레이드오프·한계 → S4 조건을 바꾼 심화입니다. 답이 단계 기준을 넘으면 같은 주제로 더 파고들고, 아니면 다른 축으로 넘어갑니다.
+깊이 단계는 S1 경험 → S2 근거·대안 → S3 트레이드오프·한계 → S4 조건을 바꾼 심화입니다. 답이 단계 기준을 넘으면 같은 주제로 더 파고들고, 아니면 다른 축으로 넘어갑니다. 꼬리 질문을 제외하면 모든 질문이 S1에 머뭅니다.
 
 점수 계산:
 
@@ -135,7 +153,7 @@ claude mcp add lvtest -- uvx --from git+https://github.com/Almondshin/lvtest lvt
 레벨      = floor(종합 + 0.5), 1~5로 제한
 ```
 
-모든 축의 확신도가 0.7 이상이거나, 25문항에 도달하거나, 사용자가 중단하면 끝납니다.
+모든 축의 확신도가 0.7 이상이거나, 문항 상한(더 적게 정하지 않았다면 25)에 도달하거나, 사용자가 중단하면 끝납니다.
 
 ### 채점 일관성 감사
 
